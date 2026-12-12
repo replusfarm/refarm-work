@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>作業管理（共有用）</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: sans-serif; background: #f1f6f2; color: #20533d; }
+  header { background: #20533d; color: white; text-align: center; padding: 25px 15px; }
+  header h2 { margin: 0; font-size: 24px; }
+  header p { margin: 6px 0 0; }
+  main { max-width: 720px; margin: 20px auto; padding: 0 14px 30px; }
+  .card { background: white; padding: 20px; border-radius: 16px;
+          box-shadow: 0 3px 12px #00000012; margin-bottom: 14px; }
+  h2 { margin: 0 0 8px; font-size: 19px; }
+  label { display: block; font-weight: bold; margin: 16px 0 8px; }
+  input, select, textarea { width: 100%; padding: 14px; font-size: 17px;
+    border: 1px solid #ccc; border-radius: 10px; background: white; color: #20533d; }
+  button { width: 100%; padding: 16px; margin-top: 16px; background: #20533d; color: white;
+    border: none; border-radius: 10px; font-size: 17px; font-weight: bold; cursor: pointer; }
+  button:active { opacity: .7; }
+  button:disabled { opacity: .45; }
+  .primary { background: #287b45; }
+  .secondary { background: #e5eee7; color: #20533d; }
+  .danger { background: white; color: #c0392b; border: 1px solid #e0b4ae;
+            width: auto; padding: 4px 10px; font-size: 12px; margin: 0; }
+  .small { width: auto; padding: 8px 14px; font-size: 14px; margin: 0; }
+  .hidden { display: none; }
+  .msg { font-size: 14px; margin-top: 10px; min-height: 1.2em; text-align: center; }
+  .msg.error { color: #c0392b; } .msg.ok { color: #287b45; }
+  .hint { font-size: 13px; color: #666; line-height: 1.6; margin-top: 8px; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .row > * { flex: 1; } .row > .small { flex: none; }
+  .menuButtons { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+  .menuButtons button { padding: 28px 5px; margin-top: 0; border-radius: 12px;
+    font-size: 18px; background: #287b45; }
+  .menuButtons button.alt { background: #4679a8; }
+  .majestyBtn { width: 100%; padding: 20px 5px; margin-top: 20px; border-radius: 12px;
+    font-size: 18px; background: #20533d; }
+  .backBtn { background: #e5eee7; color: #20533d; }
+  table.work { border-collapse: collapse; width: 100%; font-size: 12px; color: #193b2c; }
+  table.work th, table.work td { border: 1px solid #ddd; padding: 5px; vertical-align: top; }
+  table.work th { background: #e8f2ea; }
+  table.work td.name { font-weight: bold; white-space: nowrap; background: #fafafa; }
+  .chip { display: inline-block; border: 1.5px solid #287b45; color: #20533d;
+          border-radius: 999px; padding: 2px 8px; margin: 2px 1px; font-size: 11px; cursor: pointer; }
+  .chip.done { background: #dcead6; text-decoration: line-through; }
+  .chip.rest { border-color: #999; color: #666; cursor: default; }
+  .scrollx { overflow-x: auto; }
+  .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; font-size: 11px; color: #193b2c; }
+  .cal .dow { text-align: center; font-weight: bold; color: #666; padding: 2px; }
+  .cal .day { border: 1px solid #e2e2e2; border-radius: 6px; min-height: 52px; padding: 3px; background: #fff; }
+  .cal .day.today { border-color: #287b45; border-width: 2px; }
+  .cal .num { font-weight: bold; font-size: 12px; }
+  .cal .ev { display: block; border-radius: 4px; padding: 0 3px; margin-top: 2px; }
+  .ev.rest { background: #f5dede; } .ev.sow { background: #fdf0d5; } .ev.ship { background: #dde8f5; }
+  .list-item { border-bottom: 1px solid #eee; padding: 9px 0; color: #193b2c; }
+  .list-item:last-child { border-bottom: none; }
+  .sub { font-size: 13px; color: #666; margin-top: 2px; }
+  .badge { display: inline-block; background: #e8f2ea; color: #20533d; border-radius: 6px;
+           padding: 1px 7px; font-size: 12px; margin-right: 6px; }
+  .implButtons { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 16px; }
+  .implButtons button { margin-top: 0; padding: 20px 5px; border-radius: 12px; font-size: 18px; }
+  #taskDone { background: #287b45; }
+  #taskNotDone { background: #4679a8; }
+</style>
+</head>
+<body>
+<header>
+  <h2>Re:+farm</h2>
+  <p>作業管理システム</p>
+</header>
+<main>
+
+<div id="loginCard" class="card hidden">
+  <h2>ログイン</h2>
+  <label>名前を選択</label><select id="loginName"></select>
+  <label>PersonalID</label>
+  <input id="loginPin" type="password" inputmode="numeric" maxlength="6"
+         pattern="[0-9]{6}" autocomplete="off" placeholder="6桁のPersonalID">
+  <button id="loginButton">ログイン</button>
+  <div id="loginMsg" class="msg"></div>
+  <div class="hint">勤怠管理アプリと同じPersonalIDでログインしてください。</div>
+</div>
+
+<div id="main" class="hidden">
+  <div class="row" style="margin-bottom:14px">
+    <div id="meLabel" style="font-weight:bold"></div>
+    <button class="secondary small" id="logoutButton">ログアウト</button>
+  </div>
+
+  <!-- メニュー -->
+  <div id="view-menu">
+    <div class="card">
+      <div class="menuButtons">
+        <button data-view="att">出勤予定入力</button>
+        <button data-view="work">作業予定表</button>
+        <button class="alt" data-view="field">圃場カルテ</button>
+        <button class="alt" data-view="cal">種まきカレンダー</button>
+      </div>
+      <button class="majestyBtn" data-view="majesty">Majesty</button>
+    </div>
+  </div>
+
+  <!-- 出勤予定入力（休み入力） -->
+  <div id="view-att" class="hidden">
+    <div class="card">
+      <h2>出勤予定入力</h2>
+      <div class="hint">休む日だけ入力してください。入力がない日は出勤として扱います。</div>
+      <div id="attMe" class="sub"></div>
+      <label>日付</label><input id="attDate" type="date">
+      <label>メモ（任意）</label><input id="attMemo" type="text" placeholder="例：午前のみ">
+      <button id="attSave" class="primary">登録する</button>
+      <div id="attMsg" class="msg"></div>
+    </div>
+    <div class="card"><h2>直近の休み登録</h2><div id="attList"></div></div>
+    <button class="backBtn">メニューに戻る</button>
+  </div>
+
+  <!-- 作業予定表 -->
+  <div id="view-work" class="hidden">
+    <div class="card">
+      <h2>作業予定表</h2>
+      <div class="row">
+        <button class="secondary small" id="prevWeek">◀ 前の週</button>
+        <div id="weekLabel" style="text-align:center;font-weight:bold"></div>
+        <button class="secondary small" id="nextWeek">次の週 ▶</button>
+      </div>
+      <div class="scrollx" style="margin-top:12px"><table class="work" id="workTable"></table></div>
+      <div class="hint">割り振られた作業の丸をタップすると、実施／未実施を入力できます。実施にすると作業履歴に記録され、圃場カルテにも自動で反映されます。</div>
+    </div>
+    <div class="card hidden" id="taskPanel">
+      <h2 id="taskPanelTitle"></h2>
+      <div id="taskPanelSub" class="sub"></div>
+      <label>メモ（任意）</label><input id="taskMemo" type="text" placeholder="例：午前中で終了">
+      <div class="implButtons">
+        <button id="taskDone">実施</button>
+        <button id="taskNotDone">未実施</button>
+      </div>
+      <div id="taskMsg" class="msg"></div>
+      <button id="taskPanelClose" class="secondary">閉じる</button>
+    </div>
+    <div class="card"><h2>作業履歴（直近50件）</h2><div id="histList"></div></div>
+    <button class="backBtn">メニューに戻る</button>
+  </div>
+
+  <!-- 圃場カルテ -->
+  <div id="view-field" class="hidden">
+    <div class="card">
+      <h2>圃場カルテ</h2>
+      <input id="fieldSearch" type="text" placeholder="圃場名で検索">
+      <select id="fieldSelect" size="6" style="margin-top:10px"></select>
+    </div>
+    <div class="card hidden" id="fieldDetail">
+      <h2 id="fdName"></h2>
+      <div id="fdBasic" class="sub"></div>
+      <label>注意点</label><textarea id="fdNote" rows="3"></textarea>
+      <label>マップURL（任意）</label><input id="fdMap" type="text" placeholder="Googleマップのリンクなど">
+      <button id="fdSave" class="secondary">注意点・マップを保存</button>
+      <div id="fdMsg" class="msg"></div>
+      <h2 style="margin-top:20px">履歴</h2>
+      <div id="fdHistory"></div>
+    </div>
+    <button class="backBtn">メニューに戻る</button>
+  </div>
+
+  <!-- 種まきカレンダー -->
+  <div id="view-cal" class="hidden">
+    <div class="card">
+      <h2>種まきカレンダー</h2>
+      <div class="row">
+        <button class="secondary small" id="prevMonth">◀ 前の月</button>
+        <div id="monthLabel" style="text-align:center;font-weight:bold"></div>
+        <button class="secondary small" id="nextMonth">次の月 ▶</button>
+      </div>
+      <div class="cal" id="calendar" style="margin-top:12px"></div>
+      <div class="hint">赤＝休みの人／黄＝播種予定／青＝出荷予定</div>
+    </div>
+    <button class="backBtn">メニューに戻る</button>
+  </div>
+
+  <!-- Majesty（管理者） -->
+  <div id="view-majesty" class="hidden">
+    <div class="card">
+      <h2>作業の割り振り</h2>
+      <label>日付</label><input id="wtDate" type="date">
+      <label>担当者</label><select id="wtName"></select>
+      <label>圃場名</label><select id="wtField"></select>
+      <label>作業名</label><select id="wtWork"></select>
+      <label>メモ（任意）</label><input id="wtMemo" type="text">
+      <button id="wtAdd" class="primary">作業予定を追加</button>
+      <div id="wtMsg" class="msg"></div>
+      <div class="hint">作業予定表の丸の中の×で、割り振りを削除できます。</div>
+    </div>
+    <div class="card">
+      <h2>播種予定の入力</h2>
+      <label>予定日</label><input id="sowPlanDate" type="date">
+      <label>品目</label><input id="sowItem" type="text" placeholder="例：レタス">
+      <label>品種</label><input id="sowVariety" type="text" placeholder="例：スピーディー">
+      <label>予定枚数</label><input id="sowPlanCount" type="number" inputmode="numeric">
+      <label>メモ（任意）</label><input id="sowMemo" type="text">
+      <button id="sowAdd" class="primary">播種予定を追加</button>
+      <div id="sowMsg" class="msg"></div>
+    </div>
+    <div class="card"><h2>播種予定一覧</h2><div id="sowList"></div></div>
+    <button class="backBtn">メニューに戻る</button>
+  </div>
+</div>
+</main>
+
+<script>
+var GAS_URL='https://script.google.com/macros/s/AKfycbwkYsUqtbYBFcgTzSEjp6ER7jxOf0QgocRzhfOvZcFbfSBIqS47wND6kmzBLRrxj3i6/exec';
+window.google={script:{run:new Proxy({},{get:function(_,prop){
+  if(prop==='withSuccessHandler'||prop==='withFailureHandler'){
+    var handlers={};
+    var chain=new Proxy({},{get:function(_,p){
+      if(p==='withSuccessHandler')return function(fn){handlers.ok=fn;return chain;};
+      if(p==='withFailureHandler')return function(fn){handlers.ng=fn;return chain;};
+      return function(){callApi(p,Array.prototype.slice.call(arguments),handlers);};
+    }});
+    return function(fn){
+      if(prop==='withSuccessHandler')handlers.ok=fn;else handlers.ng=fn;
+      return chain;
+    };
+  }
+  return function(){callApi(prop,Array.prototype.slice.call(arguments),{});};
+}})}};
+function callApi(action,args,handlers){
+  fetch(GAS_URL,{method:'POST',headers:{'Content-Type':'text/plain'},
+    body:JSON.stringify({action:action,args:args})})
+  .then(function(r){return r.json();})
+  .then(function(res){
+    if(res.success){if(handlers.ok)handlers.ok(res.data);}
+    else if(handlers.ng)handlers.ng(new Error(res.message||'エラーが発生しました。'));
+  })
+  .catch(function(e){if(handlers.ng)handlers.ng(e);});
+}
+</script>
+<script>
+var token = localStorage.getItem('workToken') || '';
+var data = null;
+var weekStart = mondayOf(new Date());
+var calMonth = new Date(); calMonth.setDate(1);
+
+function $(id) { return document.getElementById(id); }
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+function setMsg(id, text, kind) {
+  var el = $(id); el.textContent = text || '';
+  el.className = 'msg' + (kind ? ' ' + kind : '');
+}
+function fmt(d) {
+  return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+}
+function mondayOf(d) {
+  var x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  var dow = (x.getDay() + 6) % 7;
+  x.setDate(x.getDate() - dow);
+  return x;
+}
+function addDays(d, n) { var x = new Date(d); x.setDate(x.getDate() + n); return x; }
+var DOW = ['日','月','火','水','木','金','土'];
+
+function loadInitial() {
+  google.script.run
+    .withSuccessHandler(function (res) {
+      if (!res.authorized) {
+        fillSelect('loginName', res.loginNames || []);
+        var savedName = localStorage.getItem('workLoginName');
+        if (savedName) $('loginName').value = savedName;
+        $('loginCard').classList.remove('hidden');
+        $('main').classList.add('hidden');
+        return;
+      }
+      $('loginCard').classList.add('hidden');
+      $('main').classList.remove('hidden');
+      data = res;
+      renderAll();
+    })
+    .withFailureHandler(function (err) { setMsg('loginMsg', (err && err.message) || err, 'error'); })
+    .getInitialData(token);
+}
+$('loginButton').addEventListener('click', function () {
+  setMsg('loginMsg', '確認中…');
+  google.script.run
+    .withSuccessHandler(function (res) {
+      token = res.token;
+      localStorage.setItem('workToken', token);
+      localStorage.setItem('workLoginName', res.name);
+      $('loginPin').value = '';
+      setMsg('loginMsg', '');
+      loadInitial();
+    })
+    .withFailureHandler(function (err) { setMsg('loginMsg', (err && err.message) || err, 'error'); })
+    .login($('loginName').value, $('loginPin').value);
+});
+$('logoutButton').addEventListener('click', function () {
+  google.script.run.withSuccessHandler(function () {}).logout(token);
+  token = '';
+  localStorage.removeItem('workToken');
+  loadInitial();
+});
+
+function showView(v) {
+  ['menu','work','cal','att','majesty','field'].forEach(function (x) {
+    $('view-' + x).classList.toggle('hidden', x !== v);
+  });
+  window.scrollTo(0, 0);
+}
+Array.prototype.forEach.call(document.querySelectorAll('[data-view]'), function (btn) {
+  btn.addEventListener('click', function () {
+    var v = btn.getAttribute('data-view');
+    if (v === 'majesty' && data && !data.me.isAdmin) {
+      alert('Majestyは管理者専用です。');
+      return;
+    }
+    showView(v);
+  });
+});
+Array.prototype.forEach.call(document.querySelectorAll('.backBtn'), function (btn) {
+  btn.addEventListener('click', function () { showView('menu'); });
+});
+
+function fillSelect(id, values) {
+  var sel = $(id); var cur = sel.value;
+  sel.innerHTML = '';
+  values.forEach(function (v) {
+    var o = document.createElement('option'); o.value = v; o.textContent = v; sel.appendChild(o);
+  });
+  if (cur) sel.value = cur;
+}
+function renderAll() {
+  var names = data.employees.map(function (e) { return e['名前']; });
+  fillSelect('wtName', names);
+  $('meLabel').textContent = 'ログイン中: ' + data.me.name + (data.me.isAdmin ? '（管理者）' : '');
+  $('attMe').textContent = data.me.name + 'さんの休みを入力します。';
+  fillSelect('wtField', ['（なし）'].concat(data.fields.map(function (f) { return f['圃場名']; })));
+  fillSelect('wtWork', data.workTypes);
+  renderWorkTable();
+  renderCalendar();
+  renderAttendance();
+  renderHistory();
+  renderSowing();
+  renderFieldList();
+}
+
+function renderWorkTable() {
+  var days = [];
+  for (var i = 0; i < 7; i++) days.push(addDays(weekStart, i));
+  $('weekLabel').textContent = fmt(days[0]) + ' 〜 ' + fmt(days[6]);
+  var html = '<tr><th>名前</th>' + days.map(function (d) {
+    return '<th>' + (d.getMonth() + 1) + '/' + d.getDate() + '<br>(' + DOW[d.getDay()] + ')</th>';
+  }).join('') + '</tr>';
+  data.employees.forEach(function (emp) {
+    html += '<tr><td class="name">' + esc(emp['名前']) + '</td>';
+    days.forEach(function (d) {
+      var ds = fmt(d);
+      var att = data.attendance.filter(function (a) { return a['日付'] === ds && a['名前'] === emp['名前']; })[0];
+      var tasks = data.workTasks.filter(function (t) { return t['日付'] === ds && t['名前'] === emp['名前']; });
+      html += '<td>';
+      if (att && att['状態'] === '休み') html += '<span class="chip rest">休</span>';
+      tasks.forEach(function (t) {
+        html += '<span class="chip' + (t['状態'] === '完了' ? ' done' : '') + '" data-task="' + esc(t['ID']) +
+          '" data-status="' + esc(t['状態']) + '">' + (t['圃場名'] ? esc(t['圃場名']) + '・' : '') + esc(t['作業名']) + (data.me.isAdmin ? ' <span data-task-del="' + esc(t['ID']) + '" style="color:#c0392b;font-weight:bold">×</span>' : '') + '</span>';
+      });
+      html += '</td>';
+    });
+    html += '</tr>';
+  });
+  $('workTable').innerHTML = html;
+  Array.prototype.forEach.call(document.querySelectorAll('[data-task]'), function (chip) {
+    chip.addEventListener('click', function () { openTaskPanel(chip.getAttribute('data-task')); });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-task-del]'), function (x) {
+    x.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      if (!confirm('この作業予定を削除しますか？')) return;
+      google.script.run.withSuccessHandler(loadInitial)
+        .withFailureHandler(function (err) { alert((err && err.message) || err); })
+        .deleteWorkTask(x.getAttribute('data-task-del'), token);
+    });
+  });
+}
+$('prevWeek').addEventListener('click', function () { weekStart = addDays(weekStart, -7); renderWorkTable(); });
+$('nextWeek').addEventListener('click', function () { weekStart = addDays(weekStart, 7); renderWorkTable(); });
+$('wtAdd').addEventListener('click', function () {
+  if (!$('wtDate').value) { setMsg('wtMsg', '日付を入力してください。', 'error'); return; }
+  google.script.run
+    .withSuccessHandler(function () { setMsg('wtMsg', '追加しました。', 'ok'); loadInitial(); })
+    .withFailureHandler(function (err) { setMsg('wtMsg', (err && err.message) || err, 'error'); })
+    .addWorkTask({ token: token, date: $('wtDate').value, name: $('wtName').value,
+      field: $('wtField').value === '（なし）' ? '' : $('wtField').value, work: $('wtWork').value, memo: $('wtMemo').value,
+      });
+});
+
+var currentTaskId = '';
+function openTaskPanel(id) {
+  var t = data.workTasks.filter(function (x) { return String(x['ID']) === String(id); })[0];
+  if (!t) return;
+  currentTaskId = id;
+  $('taskPanelTitle').textContent = (t['圃場名'] ? t['圃場名'] + '・' : '') + t['作業名'];
+  $('taskPanelSub').textContent = t['日付'] + ' ／ ' + t['名前'] + ' ／ 現在: ' + (t['状態'] === '完了' ? '実施済み' : '未実施');
+  var linked = (data.workHistory || []).filter(function (h) { return String(h['作業予定ID']) === String(id); })[0];
+  $('taskMemo').value = linked ? (linked['メモ'] || '') : (t['メモ'] || '');
+  setMsg('taskMsg', '');
+  $('taskPanel').classList.remove('hidden');
+  $('taskPanel').scrollIntoView({ behavior: 'smooth' });
+}
+function submitImplementation(done) {
+  google.script.run
+    .withSuccessHandler(function () {
+      setMsg('taskMsg', done ? '実施として記録しました。圃場カルテにも反映されます。' : '未実施に戻しました。', 'ok');
+      loadInitial();
+    })
+    .withFailureHandler(function (err) { setMsg('taskMsg', (err && err.message) || err, 'error'); })
+    .setTaskImplementation(currentTaskId, done, $('taskMemo').value, token);
+}
+$('taskDone').addEventListener('click', function () { submitImplementation(true); });
+$('taskNotDone').addEventListener('click', function () { submitImplementation(false); });
+$('taskPanelClose').addEventListener('click', function () { $('taskPanel').classList.add('hidden'); });
+
+function renderCalendar() {
+  var y = calMonth.getFullYear(), m = calMonth.getMonth();
+  $('monthLabel').textContent = y + '年' + (m + 1) + '月';
+  var first = new Date(y, m, 1);
+  var start = addDays(first, -first.getDay());
+  var today = fmt(new Date());
+  var html = DOW.map(function (d) { return '<div class="dow">' + d + '</div>'; }).join('');
+  for (var i = 0; i < 42; i++) {
+    var d = addDays(start, i);
+    var ds = fmt(d);
+    if (d.getMonth() !== m && i > 34) break;
+    var restNames = data.attendance.filter(function (a) { return a['日付'] === ds && a['状態'] === '休み'; })
+      .map(function (a) { return a['名前']; });
+    var sow = data.sowing.filter(function (s) { return s['予定日'] === ds; });
+    var ship = data.shipping.filter(function (s) { return s['日付'] === ds; });
+    html += '<div class="day' + (ds === today ? ' today' : '') + '"><span class="num">' + d.getDate() + '</span>';
+    restNames.forEach(function (n) { html += '<span class="ev rest">' + esc(n) + ' 休</span>'; });
+    sow.forEach(function (s) { html += '<span class="ev sow">播種 ' + esc(s['品目']) + ' ' + esc(s['予定枚数']) + '枚</span>'; });
+    ship.forEach(function (s) { html += '<span class="ev ship">出荷 ' + esc(s['品目・規格']) + ' ' + esc(s['数量']) + '</span>'; });
+    html += '</div>';
+  }
+  $('calendar').innerHTML = html;
+}
+$('prevMonth').addEventListener('click', function () { calMonth.setMonth(calMonth.getMonth() - 1); renderCalendar(); });
+$('nextMonth').addEventListener('click', function () { calMonth.setMonth(calMonth.getMonth() + 1); renderCalendar(); });
+
+function renderAttendance() {
+  var list = data.attendance.slice().sort(function (a, b) { return a['日付'] < b['日付'] ? 1 : -1; }).slice(0, 30);
+  $('attList').innerHTML = list.map(function (a) {
+    return '<div class="list-item"><span class="badge">' + esc(a['状態']) + '</span>' +
+      esc(a['日付']) + ' ' + esc(a['名前']) +
+      (a['メモ'] ? '<div class="sub">' + esc(a['メモ']) + '</div>' : '') +
+      ((data.me.isAdmin || a['名前'] === data.me.name) ? '<div style="text-align:right"><button class="danger" data-att-del="' + esc(a['ID']) + '">取り消し</button></div>' : '') + '</div>';
+  }).join('') || '<div class="hint">まだ休みの登録がありません。</div>';
+  Array.prototype.forEach.call(document.querySelectorAll('[data-att-del]'), function (btn) {
+    btn.addEventListener('click', function () {
+      if (!confirm('この休みを取り消しますか？（出勤に戻ります）')) return;
+      google.script.run.withSuccessHandler(loadInitial)
+        .deleteAttendance(btn.getAttribute('data-att-del'), token);
+    });
+  });
+}
+$('attSave').addEventListener('click', function () {
+  if (!$('attDate').value) { setMsg('attMsg', '日付を入力してください。', 'error'); return; }
+  google.script.run
+    .withSuccessHandler(function () { setMsg('attMsg', '登録しました。', 'ok'); loadInitial(); })
+    .withFailureHandler(function (err) { setMsg('attMsg', (err && err.message) || err, 'error'); })
+    .saveAttendance({ token: token, date: $('attDate').value, 
+      status: '休み', memo: $('attMemo').value });
+});
+
+function renderHistory() {
+  var list = (data.workHistory || []).slice().sort(function (a, b) {
+    return a['日付'] === b['日付'] ? (a['登録日時'] < b['登録日時'] ? 1 : -1) : (a['日付'] < b['日付'] ? 1 : -1);
+  }).slice(0, 50);
+  $('histList').innerHTML = list.map(function (x) {
+    return '<div class="list-item"><span class="badge">' + esc(x['作業名']) + '</span>' +
+      esc(x['日付']) + ' ' + esc(x['名前']) + (x['圃場名'] ? ' ／ ' + esc(x['圃場名']) : '') +
+      (x['メモ'] ? '<div class="sub">' + esc(x['メモ']) + '</div>' : '') +
+      ((data.me.isAdmin || x['名前'] === data.me.name) ? '<div style="text-align:right"><button class="danger" data-hist-del="' + esc(x['ID']) + '">取り消し</button></div>' : '') + '</div>';
+  }).join('') || '<div class="hint">まだ作業履歴がありません。</div>';
+  Array.prototype.forEach.call(document.querySelectorAll('[data-hist-del]'), function (btn) {
+    btn.addEventListener('click', function () {
+      if (!confirm('この作業履歴を取り消しますか？')) return;
+      google.script.run.withSuccessHandler(loadInitial)
+        .withFailureHandler(function (err) { alert((err && err.message) || err); })
+        .deleteWorkHistory(btn.getAttribute('data-hist-del'), token);
+    });
+  });
+}
+
+function renderSowing() {
+  var list = data.sowing.slice().sort(function (a, b) { return a['予定日'] < b['予定日'] ? -1 : 1; });
+  $('sowList').innerHTML = list.map(function (s) {
+    return '<div class="list-item"><span class="badge">' + esc(s['品目']) + '</span>' +
+      esc(s['予定日']) + ' ' + esc(s['品種']) + ' ' + esc(s['予定枚数']) + '枚' +
+      (s['メモ'] ? '<div class="sub">' + esc(s['メモ']) + '</div>' : '') +
+      (data.me.isAdmin ? '<div style="text-align:right"><button class="danger" data-sow-del="' + esc(s['ID']) + '">削除</button></div>' : '') + '</div>';
+  }).join('') || '<div class="hint">まだ播種予定がありません。</div>';
+  Array.prototype.forEach.call(document.querySelectorAll('[data-sow-del]'), function (btn) {
+    btn.addEventListener('click', function () {
+      if (!confirm('この播種予定を削除しますか？')) return;
+      google.script.run.withSuccessHandler(loadInitial)
+        .deleteSowing(btn.getAttribute('data-sow-del'), token);
+    });
+  });
+}
+$('sowAdd').addEventListener('click', function () {
+  if (!$('sowPlanDate').value || !$('sowItem').value) { setMsg('sowMsg', '予定日と品目を入力してください。', 'error'); return; }
+  google.script.run
+    .withSuccessHandler(function () { setMsg('sowMsg', '追加しました。', 'ok'); loadInitial(); })
+    .withFailureHandler(function (err) { setMsg('sowMsg', (err && err.message) || err, 'error'); })
+    .addSowing({ token: token, planDate: $('sowPlanDate').value, item: $('sowItem').value,
+      variety: $('sowVariety').value, planCount: $('sowPlanCount').value,
+      memo: $('sowMemo').value });
+});
+
+function renderFieldList() {
+  var q = $('fieldSearch').value || '';
+  var fields = data.fields.filter(function (f) { return f['圃場名'].indexOf(q) >= 0; });
+  fillSelect('fieldSelect', fields.map(function (f) { return f['圃場名']; }));
+}
+$('fieldSearch').addEventListener('input', renderFieldList);
+$('fieldSelect').addEventListener('change', function () {
+  var name = $('fieldSelect').value;
+  var f = data.fields.filter(function (x) { return x['圃場名'] === name; })[0];
+  if (!f) return;
+  $('fieldDetail').classList.remove('hidden');
+  $('fdName').textContent = name;
+  $('fdBasic').textContent = '品目: ' + (f['品目'] || '-') + ' ／ 面積: ' + (f['面積'] || '-') +
+    ' ／ マルチ: ' + (f['マルチ本数'] || '-') + '本';
+  $('fdNote').value = f['注意点'] || '';
+  $('fdMap').value = f['マップURL'] || '';
+  $('fdHistory').innerHTML = '<div class="hint">読み込み中…</div>';
+  google.script.run
+    .withSuccessHandler(function (hist) {
+      hist.sort(function (a, b) { return a['日付'] < b['日付'] ? 1 : -1; });
+      $('fdHistory').innerHTML = hist.slice(0, 100).map(function (h) {
+        return '<div class="list-item"><span class="badge">' + esc(h['種別']) + '</span>' +
+          esc(h['日付']) + ' ' + esc(h['内容']) +
+          (h['数量'] ? ' ' + esc(h['数量']) + esc(h['単位']) : '') +
+          (h['メモ'] ? '<div class="sub">' + esc(h['メモ']) + '</div>' : '') + '</div>';
+      }).join('') || '<div class="hint">履歴がありません。</div>';
+    })
+    .withFailureHandler(function (err) { $('fdHistory').innerHTML = '<div class="hint">' + esc((err && err.message) || err) + '</div>'; })
+    .getFieldHistory(name, token);
+});
+$('fdSave').addEventListener('click', function () {
+  google.script.run
+    .withSuccessHandler(function () { setMsg('fdMsg', '保存しました。', 'ok'); loadInitial(); })
+    .withFailureHandler(function (err) { setMsg('fdMsg', (err && err.message) || err, 'error'); })
+    .saveFieldNote({ token: token, fieldName: $('fieldSelect').value,
+      note: $('fdNote').value, mapUrl: $('fdMap').value });
+});
+
+(function init() {
+  var today = fmt(new Date());
+  $('wtDate').value = today;
+  $('attDate').value = today;
+  $('sowPlanDate').value = today;
+  loadInitial();
+})();
+</script>
+</body>
+</html>
