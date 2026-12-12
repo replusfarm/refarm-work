@@ -177,7 +177,7 @@
         <button class="secondary small" id="nextMonth">次の月 ▶</button>
       </div>
       <div class="cal" id="calendar" style="margin-top:12px"></div>
-      <div class="hint">赤＝休みの人／黄＝播種予定／青＝出荷予定</div>
+      <div class="hint">赤＝休みの人／黄＝播種予定／青＝出荷予定。管理者は日付をタップすると、その日の作業割り振り画面に移動します。</div>
     </div>
     <button class="backBtn">メニューに戻る</button>
   </div>
@@ -187,6 +187,7 @@
     <div class="card">
       <h2>作業の割り振り</h2>
       <label>日付</label><input id="wtDate" type="date">
+      <div id="wtDayInfo" class="sub" style="margin-top:8px"></div>
       <label>担当者</label><select id="wtName"></select>
       <label>圃場名</label><select id="wtField"></select>
       <label>作業名</label><select id="wtWork"></select>
@@ -345,6 +346,7 @@ function renderAll() {
   if (data.me.isAdmin && !$('attName').value) $('attName').value = data.me.name;
   fillSelect('wtField', ['（なし）'].concat(data.fields.map(function (f) { return f['圃場名']; })));
   fillSelect('wtWork', data.workTypes);
+  renderWtDayInfo();
   renderWorkTable();
   renderCalendar();
   renderAttendance();
@@ -353,6 +355,28 @@ function renderAll() {
   renderFieldList();
 }
 
+function renderWtDayInfo() {
+  if (!data || !$('wtDate').value) { $('wtDayInfo').innerHTML = ''; return; }
+  var ds = $('wtDate').value;
+  var rests = data.attendance.filter(function (a) { return a['日付'] === ds; });
+  var tasks = data.workTasks.filter(function (t) { return t['日付'] === ds; });
+  var html = '<b>' + esc(ds) + ' の休み：</b>' +
+    (rests.length ? rests.map(function (a) {
+      return '<span class="badge" style="background:#f5dede">' + esc(a['名前']) + ' ' + esc(a['状態']) + '</span>';
+    }).join('') : 'なし');
+  html += '<br><b>割り振り済み：</b>' +
+    (tasks.length ? tasks.map(function (t) {
+      return '<span class="badge">' + esc(t['名前']) + '：' + (t['圃場名'] ? esc(t['圃場名']) + '・' : '') + esc(t['作業名']) + '</span>';
+    }).join('') : 'なし');
+  $('wtDayInfo').innerHTML = html;
+  var sel = $('wtName'), cur = sel.value;
+  Array.prototype.forEach.call(sel.options, function (o) {
+    var r = rests.filter(function (a) { return a['名前'] === o.value; })[0];
+    o.textContent = o.value + (r ? '（' + r['状態'] + '）' : '');
+  });
+  sel.value = cur;
+}
+$('wtDate').addEventListener('change', renderWtDayInfo);
 function renderWorkTable() {
   var days = [];
   for (var i = 0; i < 7; i++) days.push(addDays(weekStart, i));
@@ -443,13 +467,21 @@ function renderCalendar() {
       ;
     var sow = data.sowing.filter(function (s) { return s['予定日'] === ds; });
     var ship = data.shipping.filter(function (s) { return s['日付'] === ds; });
-    html += '<div class="day' + (ds === today ? ' today' : '') + '"><span class="num">' + d.getDate() + '</span>';
+    html += '<div class="day' + (ds === today ? ' today' : '') + '" data-cal-date="' + ds + '" style="cursor:pointer"><span class="num">' + d.getDate() + '</span>';
     restNames.forEach(function (a) { html += '<span class="ev rest">' + esc(a['名前']) + ' ' + esc(a['状態'] === '休み' ? '休' : a['状態']) + '</span>'; });
     sow.forEach(function (s) { html += '<span class="ev sow">播種 ' + esc(s['品目']) + ' ' + esc(s['予定枚数']) + '枚</span>'; });
     ship.forEach(function (s) { html += '<span class="ev ship">出荷 ' + esc(s['品目・規格']) + ' ' + esc(s['数量']) + '</span>'; });
     html += '</div>';
   }
   $('calendar').innerHTML = html;
+  Array.prototype.forEach.call(document.querySelectorAll('[data-cal-date]'), function (cell) {
+    cell.addEventListener('click', function () {
+      if (!data.me.isAdmin) return;
+      $('wtDate').value = cell.getAttribute('data-cal-date');
+      renderWtDayInfo();
+      showView('majesty');
+    });
+  });
 }
 $('prevMonth').addEventListener('click', function () { calMonth.setMonth(calMonth.getMonth() - 1); renderCalendar(); });
 $('nextMonth').addEventListener('click', function () { calMonth.setMonth(calMonth.getMonth() + 1); renderCalendar(); });
