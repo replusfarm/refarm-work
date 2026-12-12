@@ -111,6 +111,7 @@
       <div id="attMe" class="sub"></div>
       <div id="attNameWrap" class="hidden"><label>対象者（管理者）</label><select id="attName"></select></div>
       <label>日付</label><input id="attDate" type="date">
+      <label>種類</label><select id="attStatus"><option value="休み">休み（終日）</option><option value="午前休">午前休</option><option value="午後休">午後休</option></select>
       <label>メモ（任意）</label><input id="attMemo" type="text" placeholder="例：午前のみ">
       <button id="attSave" class="primary">登録する</button>
       <div id="attMsg" class="msg"></div>
@@ -366,7 +367,7 @@ function renderWorkTable() {
       var att = data.attendance.filter(function (a) { return a['日付'] === ds && a['名前'] === emp['名前']; })[0];
       var tasks = data.workTasks.filter(function (t) { return t['日付'] === ds && t['名前'] === emp['名前']; });
       html += '<td>';
-      if (att && att['状態'] === '休み') html += '<span class="chip rest">休</span>';
+      if (att) html += '<span class="chip rest">' + esc(att['状態'] === '休み' ? '休' : att['状態']) + '</span>';
       tasks.forEach(function (t) {
         html += '<span class="chip' + (t['状態'] === '完了' ? ' done' : '') + '" data-task="' + esc(t['ID']) +
           '" data-status="' + esc(t['状態']) + '">' + (t['圃場名'] ? esc(t['圃場名']) + '・' : '') + esc(t['作業名']) + (data.me.isAdmin ? ' <span data-task-del="' + esc(t['ID']) + '" style="color:#c0392b;font-weight:bold">×</span>' : '') + '</span>';
@@ -438,12 +439,12 @@ function renderCalendar() {
     var d = addDays(start, i);
     var ds = fmt(d);
     if (d.getMonth() !== m && i > 34) break;
-    var restNames = data.attendance.filter(function (a) { return a['日付'] === ds && a['状態'] === '休み'; })
-      .map(function (a) { return a['名前']; });
+    var restNames = data.attendance.filter(function (a) { return a['日付'] === ds; })
+      ;
     var sow = data.sowing.filter(function (s) { return s['予定日'] === ds; });
     var ship = data.shipping.filter(function (s) { return s['日付'] === ds; });
     html += '<div class="day' + (ds === today ? ' today' : '') + '"><span class="num">' + d.getDate() + '</span>';
-    restNames.forEach(function (n) { html += '<span class="ev rest">' + esc(n) + ' 休</span>'; });
+    restNames.forEach(function (a) { html += '<span class="ev rest">' + esc(a['名前']) + ' ' + esc(a['状態'] === '休み' ? '休' : a['状態']) + '</span>'; });
     sow.forEach(function (s) { html += '<span class="ev sow">播種 ' + esc(s['品目']) + ' ' + esc(s['予定枚数']) + '枚</span>'; });
     ship.forEach(function (s) { html += '<span class="ev ship">出荷 ' + esc(s['品目・規格']) + ' ' + esc(s['数量']) + '</span>'; });
     html += '</div>';
@@ -475,7 +476,7 @@ $('attSave').addEventListener('click', function () {
     .withSuccessHandler(function () { setMsg('attMsg', '登録しました。', 'ok'); loadInitial(); })
     .withFailureHandler(function (err) { setMsg('attMsg', (err && err.message) || err, 'error'); })
     .saveAttendance({ token: token, date: $('attDate').value, name: data.me.isAdmin ? $('attName').value : '',
-      status: '休み', memo: $('attMemo').value });
+      status: $('attStatus').value, memo: $('attMemo').value });
 });
 
 function renderHistory() {
