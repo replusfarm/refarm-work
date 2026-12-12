@@ -109,6 +109,7 @@
       <h2>出勤予定入力</h2>
       <div class="hint">休む日だけ入力してください。入力がない日は出勤として扱います。</div>
       <div id="attMe" class="sub"></div>
+      <div id="attNameWrap" class="hidden"><label>対象者（管理者）</label><select id="attName"></select></div>
       <label>日付</label><input id="attDate" type="date">
       <label>メモ（任意）</label><input id="attMemo" type="text" placeholder="例：午前のみ">
       <button id="attSave" class="primary">登録する</button>
@@ -337,7 +338,10 @@ function renderAll() {
   var names = data.employees.map(function (e) { return e['名前']; });
   fillSelect('wtName', names);
   $('meLabel').textContent = 'ログイン中: ' + data.me.name + (data.me.isAdmin ? '（管理者）' : '');
-  $('attMe').textContent = data.me.name + 'さんの休みを入力します。';
+  $('attMe').textContent = data.me.isAdmin ? '対象者を選んで休みを登録できます。' : data.me.name + 'さんの休みを入力します。';
+  $('attNameWrap').classList.toggle('hidden', !data.me.isAdmin);
+  fillSelect('attName', names);
+  if (data.me.isAdmin && !$('attName').value) $('attName').value = data.me.name;
   fillSelect('wtField', ['（なし）'].concat(data.fields.map(function (f) { return f['圃場名']; })));
   fillSelect('wtWork', data.workTypes);
   renderWorkTable();
@@ -470,7 +474,7 @@ $('attSave').addEventListener('click', function () {
   google.script.run
     .withSuccessHandler(function () { setMsg('attMsg', '登録しました。', 'ok'); loadInitial(); })
     .withFailureHandler(function (err) { setMsg('attMsg', (err && err.message) || err, 'error'); })
-    .saveAttendance({ token: token, date: $('attDate').value, 
+    .saveAttendance({ token: token, date: $('attDate').value, name: data.me.isAdmin ? $('attName').value : '',
       status: '休み', memo: $('attMemo').value });
 });
 
