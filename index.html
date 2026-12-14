@@ -518,7 +518,7 @@ function renderHistory() {
   $('histList').innerHTML = list.map(function (x) {
     return '<div class="list-item"><span class="badge">' + esc(x['作業名']) + '</span>' +
       esc(x['日付']) + ' ' + esc(x['名前']) + (x['圃場名'] ? ' ／ ' + esc(x['圃場名']) : '') +
-      (x['メモ'] ? '<div class="sub">' + esc(x['メモ']) + '</div>' : '') +
+      '<div class="sub">メモ：' + (x['メモ'] ? esc(x['メモ']) : 'なし') + '</div>' +
       ((data.me.isAdmin || x['名前'] === data.me.name) ? '<div style="text-align:right"><button class="danger" data-hist-del="' + esc(x['ID']) + '">取り消し</button></div>' : '') + '</div>';
   }).join('') || '<div class="hint">まだ作業履歴がありません。</div>';
   Array.prototype.forEach.call(document.querySelectorAll('[data-hist-del]'), function (btn) {
@@ -581,7 +581,9 @@ $('fieldSelect').addEventListener('change', function () {
         return '<div class="list-item"><span class="badge">' + esc(h['種別']) + '</span>' +
           esc(h['日付']) + ' ' + esc(h['内容']) +
           (h['数量'] ? ' ' + esc(h['数量']) + esc(h['単位']) : '') +
-          (h['メモ'] ? '<div class="sub">' + esc(h['メモ']) + '</div>' : '') + '</div>';
+          (h['種別'] === '作業'
+            ? '<div class="sub">' + esc(h['メモ'] || '') + (String(h['メモ'] || '').indexOf('／') >= 0 ? '' : '／メモ：なし') + '</div>'
+            : (h['メモ'] ? '<div class="sub">' + esc(h['メモ']) + '</div>' : '')) + '</div>';
       }).join('') || '<div class="hint">履歴がありません。</div>';
     })
     .withFailureHandler(function (err) { $('fdHistory').innerHTML = '<div class="hint">' + esc((err && err.message) || err) + '</div>'; })
