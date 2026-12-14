@@ -202,6 +202,8 @@
       <label>品目</label><input id="sowItem" type="text" placeholder="例：レタス">
       <label>品種</label><input id="sowVariety" type="text" placeholder="例：スピーディー">
       <label>予定枚数</label><input id="sowPlanCount" type="number" inputmode="numeric">
+      <label>作業予定の担当者</label><select id="sowName"></select>
+      <div class="hint">播種予定を追加すると、予定日に「播種」の作業予定が自動で入ります。</div>
       <label>メモ（任意）</label><input id="sowMemo" type="text">
       <button id="sowAdd" class="primary">播種予定を追加</button>
       <div id="sowMsg" class="msg"></div>
@@ -339,6 +341,7 @@ function fillSelect(id, values) {
 function renderAll() {
   var names = data.employees.map(function (e) { return e['名前']; });
   fillSelect('wtName', names);
+  fillSelect('sowName', names);
   $('meLabel').textContent = 'ログイン中: ' + data.me.name + (data.me.isAdmin ? '（管理者）' : '');
   $('attMe').textContent = data.me.isAdmin ? '対象者を選んで休みを登録できます。' : data.me.name + 'さんの休みを入力します。';
   $('attNameWrap').classList.toggle('hidden', !data.me.isAdmin);
@@ -554,7 +557,7 @@ $('sowAdd').addEventListener('click', function () {
     .withFailureHandler(function (err) { setMsg('sowMsg', (err && err.message) || err, 'error'); })
     .addSowing({ token: token, planDate: $('sowPlanDate').value, item: $('sowItem').value,
       variety: $('sowVariety').value, planCount: $('sowPlanCount').value,
-      memo: $('sowMemo').value });
+      memo: $('sowMemo').value, name: $('sowName').value });
 });
 
 function renderFieldList() {
