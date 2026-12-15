@@ -48,12 +48,13 @@
   .chip.done { background: #dcead6; text-decoration: line-through; }
   .chip.rest { border-color: #999; color: #666; cursor: default; }
   .scrollx { overflow-x: auto; }
-  .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; font-size: 11px; color: #193b2c; }
-  .cal .dow { text-align: center; font-weight: bold; color: #666; padding: 2px; }
-  .cal .day { border: 1px solid #e2e2e2; border-radius: 6px; min-height: 52px; padding: 3px; background: #fff; }
-  .cal .day.today { border-color: #287b45; border-width: 2px; }
-  .cal .num { font-weight: bold; font-size: 12px; }
-  .cal .ev { display: block; border-radius: 4px; padding: 0 3px; margin-top: 2px; }
+  .cal { font-size: 14px; color: #193b2c; }
+  .cal .day { display: flex; align-items: flex-start; gap: 10px; border-bottom: 1px solid #e2e2e2;
+              padding: 8px 4px; background: #fff; }
+  .cal .day.today { background: #eef6f0; border: 2px solid #287b45; border-radius: 8px; }
+  .cal .num { font-weight: bold; font-size: 15px; min-width: 62px; white-space: nowrap; }
+  .cal .evs { display: flex; flex-wrap: wrap; gap: 4px; }
+  .cal .ev { display: inline-block; border-radius: 6px; padding: 3px 8px; white-space: normal; }
   .ev.rest { background: #f5dede; } .ev.sow { background: #fdf0d5; } .ev.ship { background: #dde8f5; }
   .list-item { border-bottom: 1px solid #eee; padding: 9px 0; color: #193b2c; }
   .list-item:last-child { border-bottom: none; }
@@ -503,13 +504,13 @@ function renderCalendar(kind) {
   var first = new Date(y, m, 1);
   var start = addDays(first, -first.getDay());
   var today = fmt(new Date());
-  var html = DOW.map(function (d) { return '<div class="dow">' + d + '</div>'; }).join('');
-  for (var i = 0; i < 42; i++) {
-    var d = addDays(start, i);
+  var html = '';
+  var daysInMonth = new Date(y, m + 1, 0).getDate();
+  for (var i = 1; i <= daysInMonth; i++) {
+    var d = new Date(y, m, i);
     var ds = fmt(d);
-    if (d.getMonth() !== m && i > 34) break;
     html += '<div class="day' + (ds === today ? ' today' : '') + '" data-cal-date="' + ds +
-      '" data-cal-kind="' + kind + '" style="cursor:pointer"><span class="num">' + d.getDate() + '</span>';
+      '" data-cal-kind="' + kind + '" style="cursor:pointer"><span class="num">' + i + '日（' + DOW[d.getDay()] + '）</span><span class="evs">';
     if (kind === 'att') {
       data.attendance.filter(function (a) { return a['日付'] === ds; }).forEach(function (a) {
         html += '<span class="ev rest">' + esc(a['名前']) + ' ' + esc(a['状態'] === '休み' ? '休' : a['状態']) + '</span>';
@@ -523,10 +524,10 @@ function renderCalendar(kind) {
     } else if (kind === 'ship') {
       (data.shipping || []).filter(function (x) { return x['日付'] === ds; }).forEach(function (x) {
         html += '<span class="ev ship">' + esc(x['品目・規格']) + ' ' + esc(x['数量']) + esc(x['単位'] || '') +
-          (x['得意先'] ? '<br>' + esc(x['得意先']) : '') + '</span>';
+          (x['得意先'] ? '（' + esc(x['得意先']) + '）' : '') + '</span>';
       });
     }
-    html += '</div>';
+    html += '</span></div>';
   }
   $('calendar-' + kind).innerHTML = html;
   $('sowCalEmpty').textContent = data.sowing.length ? '' : '播種予定はまだありません。';
