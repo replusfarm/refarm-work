@@ -97,7 +97,9 @@
         <button data-view="att">出勤予定入力</button>
         <button data-view="work">作業予定表</button>
         <button class="alt" data-view="field">圃場カルテ</button>
-        <button class="alt" data-view="cal">種まきカレンダー</button>
+        <button class="alt" data-view="cal-sow">種まきカレンダー</button>
+        <button class="alt" data-view="cal-ship">出荷カレンダー</button>
+        <button class="alt" data-view="cal-att">出勤カレンダー</button>
       </div>
       <button class="majestyBtn" data-view="majesty">Majesty</button>
     </div>
@@ -168,16 +170,49 @@
   </div>
 
   <!-- 種まきカレンダー -->
-  <div id="view-cal" class="hidden">
+  <div id="view-cal-sow" class="hidden">
     <div class="card">
       <h2>種まきカレンダー</h2>
       <div class="row">
-        <button class="secondary small" id="prevMonth">◀ 前の月</button>
-        <div id="monthLabel" style="text-align:center;font-weight:bold"></div>
-        <button class="secondary small" id="nextMonth">次の月 ▶</button>
+        <button class="secondary small" data-cal-nav="sow:-1">◀ 前の月</button>
+        <div id="monthLabel-sow" style="text-align:center;font-weight:bold"></div>
+        <button class="secondary small" data-cal-nav="sow:1">次の月 ▶</button>
       </div>
-      <div class="cal" id="calendar" style="margin-top:12px"></div>
-      <div class="hint">赤＝休みの人／黄＝播種予定／青＝出荷予定。管理者は日付をタップすると、その日の作業割り振り画面に移動します。</div>
+      <div class="cal" id="calendar-sow" style="margin-top:12px"></div>
+      <div class="hint" id="sowCalEmpty"></div>
+      <div class="hint">黄＝播種予定。管理者は日付をタップすると、その日の作業割り振り画面に移動します。</div>
+    </div>
+    <button class="backBtn">メニューに戻る</button>
+  </div>
+
+  <!-- 出荷カレンダー -->
+  <div id="view-cal-ship" class="hidden">
+    <div class="card">
+      <h2>出荷カレンダー</h2>
+      <div class="row">
+        <button class="secondary small" data-cal-nav="ship:-1">◀ 前の月</button>
+        <div id="monthLabel-ship" style="text-align:center;font-weight:bold"></div>
+        <button class="secondary small" data-cal-nav="ship:1">次の月 ▶</button>
+      </div>
+      <div class="cal" id="calendar-ship" style="margin-top:12px"></div>
+      <div class="hint" id="shipCalEmpty"></div>
+      <div class="hint">青＝出荷予定（野菜くらぶの出荷予定を取り込んで表示します）。</div>
+    </div>
+    <button class="backBtn">メニューに戻る</button>
+  </div>
+
+  <!-- 出勤カレンダー -->
+  <div id="view-cal-att" class="hidden">
+    <div class="card">
+      <h2>出勤カレンダー</h2>
+      <div class="row">
+        <button class="secondary small" data-cal-nav="att:-1">◀ 前の月</button>
+        <div id="monthLabel-att" style="text-align:center;font-weight:bold"></div>
+        <button class="secondary small" data-cal-nav="att:1">次の月 ▶</button>
+      </div>
+      <div class="cal" id="calendar-att" style="margin-top:12px"></div>
+      <div class="hint" id="attCalEmpty"></div>
+      <div class="hint">赤＝休みの人。休みの入力がない人は出勤です。管理者は日付をタップすると、その日の作業割り振り画面に移動します。</div>
     </div>
     <button class="backBtn">メニューに戻る</button>
   </div>
@@ -246,7 +281,8 @@ function callApi(action,args,handlers){
 var token = localStorage.getItem('workToken') || '';
 var data = null;
 var weekStart = mondayOf(new Date());
-var calMonth = new Date(); calMonth.setDate(1);
+var calMonths = {};
+['sow','ship','att'].forEach(function (k) { var d = new Date(); d.setDate(1); calMonths[k] = d; });
 
 function $(id) { return document.getElementById(id); }
 function esc(s) {
@@ -311,7 +347,7 @@ $('logoutButton').addEventListener('click', function () {
 });
 
 function showView(v) {
-  ['menu','work','cal','att','majesty','field'].forEach(function (x) {
+  ['menu','work','cal-sow','cal-ship','cal-att','att','majesty','field'].forEach(function (x) {
     $('view-' + x).classList.toggle('hidden', x !== v);
   });
   window.scrollTo(0, 0);
@@ -351,7 +387,7 @@ function renderAll() {
   fillSelect('wtWork', data.workTypes);
   renderWtDayInfo();
   renderWorkTable();
-  renderCalendar();
+  renderCalendars();
   renderAttendance();
   renderHistory();
   renderSowing();
@@ -455,9 +491,15 @@ $('taskDone').addEventListener('click', function () { submitImplementation(true)
 $('taskNotDone').addEventListener('click', function () { submitImplementation(false); });
 $('taskPanelClose').addEventListener('click', function () { $('taskPanel').classList.add('hidden'); });
 
-function renderCalendar() {
+function renderCalendars() {
+  renderCalendar('sow');
+  renderCalendar('ship');
+  renderCalendar('att');
+}
+function renderCalendar(kind) {
+  var calMonth = calMonths[kind];
   var y = calMonth.getFullYear(), m = calMonth.getMonth();
-  $('monthLabel').textContent = y + '年' + (m + 1) + '月';
+  $('monthLabel-' + kind).textContent = y + '年' + (m + 1) + '月';
   var first = new Date(y, m, 1);
   var start = addDays(first, -first.getDay());
   var today = fmt(new Date());
@@ -466,28 +508,49 @@ function renderCalendar() {
     var d = addDays(start, i);
     var ds = fmt(d);
     if (d.getMonth() !== m && i > 34) break;
-    var restNames = data.attendance.filter(function (a) { return a['日付'] === ds; })
-      ;
-    var sow = data.sowing.filter(function (s) { return s['予定日'] === ds; });
-    var ship = data.shipping.filter(function (s) { return s['日付'] === ds; });
-    html += '<div class="day' + (ds === today ? ' today' : '') + '" data-cal-date="' + ds + '" style="cursor:pointer"><span class="num">' + d.getDate() + '</span>';
-    restNames.forEach(function (a) { html += '<span class="ev rest">' + esc(a['名前']) + ' ' + esc(a['状態'] === '休み' ? '休' : a['状態']) + '</span>'; });
-    sow.forEach(function (s) { html += '<span class="ev sow">播種 ' + esc(s['品目']) + ' ' + esc(s['予定枚数']) + '枚</span>'; });
-    ship.forEach(function (s) { html += '<span class="ev ship">出荷 ' + esc(s['品目・規格']) + ' ' + esc(s['数量']) + '</span>'; });
+    html += '<div class="day' + (ds === today ? ' today' : '') + '" data-cal-date="' + ds +
+      '" data-cal-kind="' + kind + '" style="cursor:pointer"><span class="num">' + d.getDate() + '</span>';
+    if (kind === 'att') {
+      data.attendance.filter(function (a) { return a['日付'] === ds; }).forEach(function (a) {
+        html += '<span class="ev rest">' + esc(a['名前']) + ' ' + esc(a['状態'] === '休み' ? '休' : a['状態']) + '</span>';
+      });
+    } else if (kind === 'sow') {
+      data.sowing.filter(function (x) { return x['予定日'] === ds; }).forEach(function (x) {
+        html += '<span class="ev sow">' + esc(x['品目']) +
+          (x['品種'] ? ' ' + esc(x['品種']) : '') +
+          (x['予定枚数'] ? ' ' + esc(x['予定枚数']) + '枚' : '') + '</span>';
+      });
+    } else if (kind === 'ship') {
+      (data.shipping || []).filter(function (x) { return x['日付'] === ds; }).forEach(function (x) {
+        html += '<span class="ev ship">' + esc(x['品目・規格']) + ' ' + esc(x['数量']) + esc(x['単位'] || '') +
+          (x['得意先'] ? '<br>' + esc(x['得意先']) : '') + '</span>';
+      });
+    }
     html += '</div>';
   }
-  $('calendar').innerHTML = html;
-  Array.prototype.forEach.call(document.querySelectorAll('[data-cal-date]'), function (cell) {
+  $('calendar-' + kind).innerHTML = html;
+  $('sowCalEmpty').textContent = data.sowing.length ? '' : '播種予定はまだありません。';
+  $('shipCalEmpty').textContent = (data.shipping && data.shipping.length) ? '' :
+    '出荷予定はまだありません。野菜くらぶの出荷予定を取り込むと、ここに表示されます。';
+  $('attCalEmpty').textContent = data.attendance.length ? '' :
+    '休みの登録はまだありません（全員出勤として扱います）。';
+  Array.prototype.forEach.call(document.querySelectorAll('[data-cal-kind="' + kind + '"]'), function (cell) {
     cell.addEventListener('click', function () {
       if (!data.me.isAdmin) return;
+      if (kind === 'ship') return;
       $('wtDate').value = cell.getAttribute('data-cal-date');
       renderWtDayInfo();
       showView('majesty');
     });
   });
 }
-$('prevMonth').addEventListener('click', function () { calMonth.setMonth(calMonth.getMonth() - 1); renderCalendar(); });
-$('nextMonth').addEventListener('click', function () { calMonth.setMonth(calMonth.getMonth() + 1); renderCalendar(); });
+Array.prototype.forEach.call(document.querySelectorAll('[data-cal-nav]'), function (btn) {
+  btn.addEventListener('click', function () {
+    var parts = btn.getAttribute('data-cal-nav').split(':');
+    calMonths[parts[0]].setMonth(calMonths[parts[0]].getMonth() + Number(parts[1]));
+    renderCalendar(parts[0]);
+  });
+});
 
 function renderAttendance() {
   var list = data.attendance.slice().sort(function (a, b) { return a['日付'] < b['日付'] ? 1 : -1; }).slice(0, 30);
