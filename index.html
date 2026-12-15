@@ -146,6 +146,20 @@
       <div id="taskMsg" class="msg"></div>
       <button id="taskPanelClose" class="secondary">閉じる</button>
     </div>
+    <div id="assignCard" class="hidden">
+    <div class="card">
+      <h2>作業の割り振り</h2>
+      <label>日付</label><input id="wtDate" type="date">
+      <div id="wtDayInfo" class="sub" style="margin-top:8px"></div>
+      <label>担当者</label><select id="wtName"></select>
+      <label>圃場名</label><select id="wtField"></select>
+      <label>作業名</label><select id="wtWork"></select>
+      <label>メモ（任意）</label><input id="wtMemo" type="text">
+      <button id="wtAdd" class="primary">作業予定を追加</button>
+      <div id="wtMsg" class="msg"></div>
+      <div class="hint">作業予定表の丸の中の×で、割り振りを削除できます。</div>
+    </div>
+    </div>
     <div class="card"><h2>作業履歴（直近50件）</h2><div id="histList"></div></div>
     <button class="backBtn">メニューに戻る</button>
   </div>
@@ -181,7 +195,7 @@
       </div>
       <div class="cal" id="calendar-sow" style="margin-top:12px"></div>
       <div class="hint" id="sowCalEmpty"></div>
-      <div class="hint">黄＝播種予定。管理者は日付をタップすると、その日の作業割り振り画面に移動します。</div>
+      <div class="hint">黄＝播種予定。</div>
     </div>
     <button class="backBtn">メニューに戻る</button>
   </div>
@@ -213,25 +227,13 @@
       </div>
       <div class="cal" id="calendar-att" style="margin-top:12px"></div>
       <div class="hint" id="attCalEmpty"></div>
-      <div class="hint">赤＝休みの人。休みの入力がない人は出勤です。管理者は日付をタップすると、その日の作業割り振り画面に移動します。</div>
+      <div class="hint">赤＝休みの人。休みの入力がない人は出勤です。</div>
     </div>
     <button class="backBtn">メニューに戻る</button>
   </div>
 
   <!-- Majesty（管理者） -->
   <div id="view-majesty" class="hidden">
-    <div class="card">
-      <h2>作業の割り振り</h2>
-      <label>日付</label><input id="wtDate" type="date">
-      <div id="wtDayInfo" class="sub" style="margin-top:8px"></div>
-      <label>担当者</label><select id="wtName"></select>
-      <label>圃場名</label><select id="wtField"></select>
-      <label>作業名</label><select id="wtWork"></select>
-      <label>メモ（任意）</label><input id="wtMemo" type="text">
-      <button id="wtAdd" class="primary">作業予定を追加</button>
-      <div id="wtMsg" class="msg"></div>
-      <div class="hint">作業予定表の丸の中の×で、割り振りを削除できます。</div>
-    </div>
     <div class="card">
       <h2>播種予定の入力</h2>
       <label>予定日</label><input id="sowPlanDate" type="date">
@@ -382,6 +384,7 @@ function renderAll() {
   $('meLabel').textContent = 'ログイン中: ' + data.me.name + (data.me.isAdmin ? '（管理者）' : '');
   $('attMe').textContent = data.me.isAdmin ? '対象者を選んで休みを登録できます。' : data.me.name + 'さんの休みを入力します。';
   $('attNameWrap').classList.toggle('hidden', !data.me.isAdmin);
+  $('assignCard').classList.toggle('hidden', !data.me.isAdmin);
   fillSelect('attName', names);
   if (data.me.isAdmin && !$('attName').value) $('attName').value = data.me.name;
   fillSelect('wtField', ['（なし）'].concat(data.fields.map(function (f) { return f['圃場名']; })));
@@ -510,7 +513,7 @@ function renderCalendar(kind) {
     var d = new Date(y, m, i);
     var ds = fmt(d);
     html += '<div class="day' + (ds === today ? ' today' : '') + '" data-cal-date="' + ds +
-      '" data-cal-kind="' + kind + '" style="cursor:pointer"><span class="num">' + i + '日（' + DOW[d.getDay()] + '）</span><span class="evs">';
+      '" data-cal-kind="' + kind + '" ><span class="num">' + i + '日（' + DOW[d.getDay()] + '）</span><span class="evs">';
     if (kind === 'att') {
       data.attendance.filter(function (a) { return a['日付'] === ds; }).forEach(function (a) {
         html += '<span class="ev rest">' + esc(a['名前']) + ' ' + esc(a['状態'] === '休み' ? '休' : a['状態']) + '</span>';
@@ -535,15 +538,7 @@ function renderCalendar(kind) {
     '出荷予定はまだありません。野菜くらぶの出荷予定を取り込むと、ここに表示されます。';
   $('attCalEmpty').textContent = data.attendance.length ? '' :
     '休みの登録はまだありません（全員出勤として扱います）。';
-  Array.prototype.forEach.call(document.querySelectorAll('[data-cal-kind="' + kind + '"]'), function (cell) {
-    cell.addEventListener('click', function () {
-      if (!data.me.isAdmin) return;
-      if (kind === 'ship') return;
-      $('wtDate').value = cell.getAttribute('data-cal-date');
-      renderWtDayInfo();
-      showView('majesty');
-    });
-  });
+
 }
 Array.prototype.forEach.call(document.querySelectorAll('[data-cal-nav]'), function (btn) {
   btn.addEventListener('click', function () {
