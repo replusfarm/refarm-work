@@ -133,7 +133,7 @@
         <button class="secondary small" id="nextWeek">次の週 ▶</button>
       </div>
       <div class="scrollx" style="margin-top:12px"><table class="work" id="workTable"></table></div>
-      <div class="hint">割り振られた作業の丸をタップすると、実施／未実施を入力できます。実施にすると作業履歴に記録され、圃場カルテにも自動で反映されます。</div>
+      <div class="hint">管理者は日付と名前の枠をタップすると、その日・その人で作業の割り振りができます（担当者は複数選択できます）。割り振られた作業の丸をタップすると、実施／未実施を入力できます。実施にすると作業履歴に記録され、圃場カルテにも自動で反映されます。</div>
     </div>
     <div class="card hidden" id="taskPanel">
       <h2 id="taskPanelTitle"></h2>
@@ -151,7 +151,7 @@
       <h2>作業の割り振り</h2>
       <label>日付</label><input id="wtDate" type="date">
       <div id="wtDayInfo" class="sub" style="margin-top:8px"></div>
-      <label>担当者</label><select id="wtName"></select>
+      <label>担当者（複数選択できます）</label><div id="wtNames" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px"></div>
       <label>圃場名</label><select id="wtField"></select>
       <label>作業名</label><select id="wtWork"></select>
       <label>メモ（任意）</label><input id="wtMemo" type="text">
@@ -379,7 +379,10 @@ function fillSelect(id, values) {
 }
 function renderAll() {
   var names = data.employees.map(function (e) { return e['名前']; });
-  fillSelect('wtName', names);
+  var checkedNames = Array.prototype.map.call(document.querySelectorAll('.wtNameCheck:checked'), function (c) { return c.value; });
+  $('wtNames').innerHTML = names.map(function (n) {
+    return '<label style="display:inline-flex;align-items:center;gap:4px;border:1px solid #ccc;border-radius:999px;padding:6px 12px;margin:0;font-size:15px"><input type="checkbox" class="wtNameCheck" value="' + esc(n) + '"' + (checkedNames.indexOf(n) >= 0 ? ' checked' : '') + ' style="width:auto;margin:0"><span class="wtNameLabel" data-name="' + esc(n) + '">' + esc(n) + '</span></label>';
+  }).join('');
   fillSelect('sowName', names);
   $('meLabel').textContent = 'ログイン中: ' + data.me.name + (data.me.isAdmin ? '（管理者）' : '');
   $('attMe').textContent = data.me.isAdmin ? '対象者を選んで休みを登録できます。' : data.me.name + 'さんの休みを入力します。';
@@ -412,12 +415,10 @@ function renderWtDayInfo() {
       return '<span class="badge">' + esc(t['名前']) + '：' + (t['圃場名'] ? esc(t['圃場名']) + '・' : '') + esc(t['作業名']) + '</span>';
     }).join('') : 'なし');
   $('wtDayInfo').innerHTML = html;
-  var sel = $('wtName'), cur = sel.value;
-  Array.prototype.forEach.call(sel.options, function (o) {
-    var r = rests.filter(function (a) { return a['名前'] === o.value; })[0];
-    o.textContent = o.value + (r ? '（' + r['状態'] + '）' : '');
+  Array.prototype.forEach.call(document.querySelectorAll('.wtNameLabel'), function (o) {
+    var r = rests.filter(function (a) { return a['名前'] === o.getAttribute('data-name'); })[0];
+    o.textContent = o.getAttribute('data-name') + (r ? '（' + r['状態'] + '）' : '');
   });
-  sel.value = cur;
 }
 $('wtDate').addEventListener('change', renderWtDayInfo);
 function renderWorkTable() {
@@ -433,7 +434,7 @@ function renderWorkTable() {
       var ds = fmt(d);
       var att = data.attendance.filter(function (a) { return a['日付'] === ds && a['名前'] === emp['名前']; })[0];
       var tasks = data.workTasks.filter(function (t) { return t['日付'] === ds && t['名前'] === emp['名前']; });
-      html += '<td>';
+      html += '<td data-cell-date="' + ds + '" data-cell-name="' + esc(emp['名前']) + '"' + (data.me.isAdmin ? ' style="cursor:pointer"' : '') + '>';
       if (att) html += '<span class="chip rest">' + esc(att['状態'] === '休み' ? '休' : att['状態']) + '</span>';
       tasks.forEach(function (t) {
         html += '<span class="chip' + (t['状態'] === '完了' ? ' done' : '') + '" data-task="' + esc(t['ID']) +
@@ -444,6 +445,18 @@ function renderWorkTable() {
     html += '</tr>';
   });
   $('workTable').innerHTML = html;
+  Array.prototype.forEach.call(document.querySelectorAll('[data-cell-date]'), function (cell) {
+    cell.addEventListener('click', function (ev) {
+      if (!data.me.isAdmin) return;
+      if (ev.target.closest('[data-task]')) return;
+      $('wtDate').value = cell.getAttribute('data-cell-date');
+      Array.prototype.forEach.call(document.querySelectorAll('.wtNameCheck'), function (c) {
+        c.checked = c.value === cell.getAttribute('data-cell-name');
+      });
+      renderWtDayInfo();
+      $('assignCard').scrollIntoView({ behavior: 'smooth' });
+    });
+  });
   Array.prototype.forEach.call(document.querySelectorAll('[data-task]'), function (chip) {
     chip.addEventListener('click', function () { openTaskPanel(chip.getAttribute('data-task')); });
   });
@@ -461,12 +474,20 @@ $('prevWeek').addEventListener('click', function () { weekStart = addDays(weekSt
 $('nextWeek').addEventListener('click', function () { weekStart = addDays(weekStart, 7); renderWorkTable(); });
 $('wtAdd').addEventListener('click', function () {
   if (!$('wtDate').value) { setMsg('wtMsg', '日付を入力してください。', 'error'); return; }
-  google.script.run
-    .withSuccessHandler(function () { setMsg('wtMsg', '追加しました。', 'ok'); loadInitial(); })
-    .withFailureHandler(function (err) { setMsg('wtMsg', (err && err.message) || err, 'error'); })
-    .addWorkTask({ token: token, date: $('wtDate').value, name: $('wtName').value,
-      field: $('wtField').value === '（なし）' ? '' : $('wtField').value, work: $('wtWork').value, memo: $('wtMemo').value,
-      });
+  var selected = Array.prototype.map.call(document.querySelectorAll('.wtNameCheck:checked'), function (c) { return c.value; });
+  if (!selected.length) { setMsg('wtMsg', '担当者を選んでください。', 'error'); return; }
+  var done = 0;
+  selected.forEach(function (name) {
+    google.script.run
+      .withSuccessHandler(function () {
+        done++;
+        if (done === selected.length) { setMsg('wtMsg', selected.length + '人に追加しました。', 'ok'); loadInitial(); }
+      })
+      .withFailureHandler(function (err) { setMsg('wtMsg', (err && err.message) || err, 'error'); })
+      .addWorkTask({ token: token, date: $('wtDate').value, name: name,
+        field: $('wtField').value === '（なし）' ? '' : $('wtField').value, work: $('wtWork').value, memo: $('wtMemo').value,
+        });
+  });
 });
 
 var currentTaskId = '';
