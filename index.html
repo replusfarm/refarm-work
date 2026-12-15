@@ -423,12 +423,36 @@ function renderWtDayInfo() {
   });
 }
 $('wtDate').addEventListener('change', renderWtDayInfo);
+var weatherByDate = {};
+function loadWeather() {
+  fetch('https://api.open-meteo.com/v1/forecast?latitude=36.68&longitude=138.99&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FTokyo&forecast_days=16')
+    .then(function (r) { return r.json(); })
+    .then(function (j) {
+      (j.daily.time || []).forEach(function (d, i) {
+        weatherByDate[d] = { code: j.daily.weather_code[i], max: Math.round(j.daily.temperature_2m_max[i]),
+          min: Math.round(j.daily.temperature_2m_min[i]), pop: j.daily.precipitation_probability_max[i] };
+      });
+      if (data) renderWorkTable();
+    }).catch(function () {});
+}
+function weatherIcon(code) {
+  if (code === 0) return '☀️';
+  if (code <= 2) return '🌤️';
+  if (code === 3) return '☁️';
+  if (code === 45 || code === 48) return '🌫️';
+  if (code >= 71 && code <= 77 || code === 85 || code === 86) return '❄️';
+  if (code >= 95) return '⛈️';
+  return '🌧️';
+}
+loadWeather();
 function renderWorkTable() {
   var days = [];
   for (var i = 0; i < 7; i++) days.push(addDays(weekStart, i));
   $('weekLabel').textContent = fmt(days[0]) + ' 〜 ' + fmt(days[6]);
   var html = '<tr><th>名前</th>' + days.map(function (d) {
-    return '<th>' + (d.getMonth() + 1) + '/' + d.getDate() + '<br>(' + DOW[d.getDay()] + ')</th>';
+    var w = weatherByDate[fmt(d)];
+    return '<th>' + (d.getMonth() + 1) + '/' + d.getDate() + '(' + DOW[d.getDay()] + ')' +
+      (w ? '<br>' + weatherIcon(w.code) + ' ' + w.max + '°/' + w.min + '°<br>☔' + (w.pop == null ? '-' : w.pop) + '%' : '') + '</th>';
   }).join('') + '</tr>';
   data.employees.forEach(function (emp) {
     html += '<tr><td class="name">' + esc(emp['名前']) + '</td>';
