@@ -39,12 +39,14 @@
   .majestyBtn { width: 100%; padding: 20px 5px; margin-top: 20px; border-radius: 12px;
     font-size: 18px; background: #20533d; }
   .backBtn { background: #e5eee7; color: #20533d; }
-  table.work { border-collapse: collapse; width: 100%; font-size: 12px; color: #193b2c; }
-  table.work th, table.work td { border: 1px solid #ddd; padding: 5px; vertical-align: top; }
+  table.work { border-collapse: collapse; min-width: 760px; width: 100%; font-size: 11px; color: #193b2c; }
+  table.work th, table.work td { border: 1px solid #ddd; padding: 5px; vertical-align: top; min-width: 92px; }
+  table.work th:first-child, table.work td.name { min-width: 64px; position: sticky; left: 0; z-index: 1; }
   table.work th { background: #e8f2ea; }
   table.work td.name { font-weight: bold; white-space: nowrap; background: #fafafa; }
-  .chip { display: inline-block; border: 1.5px solid #287b45; color: #20533d;
-          border-radius: 999px; padding: 2px 8px; margin: 2px 1px; font-size: 11px; cursor: pointer; }
+  .chip { display: block; border: 1.5px solid #287b45; color: #20533d; text-align: center;
+          border-radius: 999px; padding: 3px 6px; margin: 3px 0; font-size: 11px; line-height: 1.35;
+          word-break: keep-all; overflow-wrap: anywhere; cursor: pointer; }
   .chip.done { background: #dcead6; text-decoration: line-through; }
   .chip.rest { border-color: #999; color: #666; cursor: default; }
   .scrollx { overflow-x: auto; }
