@@ -197,7 +197,16 @@
       </div>
       <div class="cal" id="calendar-sow" style="margin-top:12px"></div>
       <div class="hint" id="sowCalEmpty"></div>
-      <div class="hint">黄＝播種予定。</div>
+      <div class="hint">黄＝播種予定。管理者は播種予定をタップすると作業者を選んで、作業予定表の同じ人に「播種」として割り振れます。</div>
+    </div>
+    <div class="card hidden" id="sowAssignPanel">
+      <h2 id="sowAssignTitle"></h2>
+      <div id="sowAssignSub" class="sub"></div>
+      <label>作業者（複数選択できます）</label>
+      <div id="sowAssignNames" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px"></div>
+      <button id="sowAssignAdd" class="primary">作業予定表に割り振る</button>
+      <div id="sowAssignMsg" class="msg"></div>
+      <button id="sowAssignClose" class="secondary">閉じる</button>
     </div>
     <button class="backBtn">メニューに戻る</button>
   </div>
@@ -542,6 +551,65 @@ $('taskDone').addEventListener('click', function () { submitImplementation(true)
 $('taskNotDone').addEventListener('click', function () { submitImplementation(false); });
 $('taskPanelClose').addEventListener('click', function () { $('taskPanel').classList.add('hidden'); });
 
+function sowTaskMemo(x) {
+  return [x['品目'], x['品種'], x['予定枚数'] ? x['予定枚数'] + '枚' : '']
+    .filter(function (v) { return v; }).join('／');
+}
+function sowAssignedNames(x) {
+  var memo = sowTaskMemo(x);
+  return data.workTasks.filter(function (t) {
+    return t['日付'] === x['予定日'] && t['作業名'] === '播種' &&
+      (String(t['メモ'] || '') === memo || String(t['メモ'] || '').indexOf(memo + '／') === 0);
+  }).map(function (t) { return t['名前']; });
+}
+var currentSowId = '';
+function openSowAssign(id) {
+  var x = data.sowing.filter(function (s) { return String(s['ID']) === String(id); })[0];
+  if (!x) return;
+  currentSowId = id;
+  var assigned = sowAssignedNames(x);
+  $('sowAssignTitle').textContent = x['品目'] + (x['品種'] ? ' ' + x['品種'] : '') +
+    (x['予定枚数'] ? ' ' + x['予定枚数'] + '枚' : '');
+  var rests = data.attendance.filter(function (a) { return a['日付'] === x['予定日']; });
+  $('sowAssignSub').textContent = x['予定日'] + ' の播種です。選んだ人の作業予定表に「播種」として入ります。' +
+    (assigned.length ? '割り振り済み：' + assigned.join('、') : 'まだ誰にも割り振られていません。');
+  $('sowAssignNames').innerHTML = data.employees.map(function (e) {
+    var n = e['名前'];
+    var r = rests.filter(function (a) { return a['名前'] === n; })[0];
+    var already = assigned.indexOf(n) >= 0;
+    return '<label style="display:inline-flex;align-items:center;gap:4px;border:1px solid #ccc;border-radius:999px;padding:6px 12px;margin:0;font-size:15px' +
+      (already ? ';opacity:.55' : '') + '"><input type="checkbox" class="sowAssignCheck" value="' + esc(n) + '"' +
+      (already ? ' disabled' : '') + ' style="width:auto;margin:0"><span>' + esc(n) +
+      (r ? '（' + esc(r['状態']) + '）' : '') + (already ? '（割り振り済み）' : '') + '</span></label>';
+  }).join('');
+  setMsg('sowAssignMsg', '');
+  $('sowAssignPanel').classList.remove('hidden');
+  $('sowAssignPanel').scrollIntoView({ behavior: 'smooth' });
+}
+$('sowAssignClose').addEventListener('click', function () { $('sowAssignPanel').classList.add('hidden'); });
+$('sowAssignAdd').addEventListener('click', function () {
+  var x = data.sowing.filter(function (s) { return String(s['ID']) === String(currentSowId); })[0];
+  if (!x) return;
+  var selected = Array.prototype.map.call(document.querySelectorAll('.sowAssignCheck:checked'), function (c) { return c.value; });
+  if (!selected.length) { setMsg('sowAssignMsg', '作業者を選んでください。', 'error'); return; }
+  var done = 0;
+  selected.forEach(function (name) {
+    google.script.run
+      .withSuccessHandler(function () {
+        done++;
+        if (done === selected.length) {
+          setMsg('sowAssignMsg', selected.join('、') + 'さんの作業予定表に割り振りました。', 'ok');
+          Array.prototype.forEach.call(document.querySelectorAll('.sowAssignCheck:checked'), function (c) {
+            c.checked = false; c.disabled = true;
+          });
+          loadInitial();
+        }
+      })
+      .withFailureHandler(function (err) { setMsg('sowAssignMsg', (err && err.message) || err, 'error'); })
+      .addWorkTask({ token: token, date: x['予定日'], name: name, field: '', work: '播種', memo: sowTaskMemo(x) });
+  });
+});
+
 function renderCalendars() {
   renderCalendar('sow');
   renderCalendar('ship');
@@ -567,9 +635,12 @@ function renderCalendar(kind) {
       });
     } else if (kind === 'sow') {
       data.sowing.filter(function (x) { return x['予定日'] === ds; }).forEach(function (x) {
-        html += '<span class="ev sow">' + esc(x['品目']) +
+        var assigned = sowAssignedNames(x);
+        html += '<span class="ev sow" data-sow-assign="' + esc(x['ID']) + '"' +
+          (data.me.isAdmin ? ' style="cursor:pointer"' : '') + '>' + esc(x['品目']) +
           (x['品種'] ? ' ' + esc(x['品種']) : '') +
-          (x['予定枚数'] ? ' ' + esc(x['予定枚数']) + '枚' : '') + '</span>';
+          (x['予定枚数'] ? ' ' + esc(x['予定枚数']) + '枚' : '') +
+          '／担当：' + (assigned.length ? esc(assigned.join('、')) : '未割り振り') + '</span>';
       });
     } else if (kind === 'ship') {
       (data.shipping || []).filter(function (x) { return x['日付'] === ds; }).forEach(function (x) {
@@ -580,6 +651,11 @@ function renderCalendar(kind) {
     html += '</span></div>';
   }
   $('calendar-' + kind).innerHTML = html;
+  if (kind === 'sow' && data.me.isAdmin) {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-sow-assign]'), function (chip) {
+      chip.addEventListener('click', function () { openSowAssign(chip.getAttribute('data-sow-assign')); });
+    });
+  }
   $('sowCalEmpty').textContent = data.sowing.length ? '' : '播種予定はまだありません。';
   $('shipCalEmpty').textContent = (data.shipping && data.shipping.length) ? '' :
     '出荷予定はまだありません。野菜くらぶの出荷予定を取り込むと、ここに表示されます。';
