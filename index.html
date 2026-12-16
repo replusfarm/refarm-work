@@ -146,6 +146,12 @@
         <button id="taskNotDone">未実施</button>
       </div>
       <div id="taskMsg" class="msg"></div>
+      <div id="taskTogetherWrap" class="hidden">
+        <label>一緒にやる人（管理者）</label>
+        <div id="taskTogetherNames" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px"></div>
+        <button id="taskTogetherAdd" class="primary">選んだ人にも同じ作業を割り振る</button>
+        <div class="hint">選んだ人の欄にも同じ作業が入り、お互いの欄に「一緒：名前」と表示されます。</div>
+      </div>
       <button id="taskPanelClose" class="secondary">閉じる</button>
     </div>
     <div id="assignCard" class="hidden">
@@ -468,6 +474,13 @@ function weatherIcon(code) {
   return '🌧️';
 }
 loadWeather();
+function taskTogetherNames(t) {
+  return data.workTasks.filter(function (x) {
+    return x['日付'] === t['日付'] && x['圃場名'] === t['圃場名'] &&
+      x['作業名'] === t['作業名'] && String(x['メモ'] || '') === String(t['メモ'] || '') &&
+      x['名前'] !== t['名前'];
+  }).map(function (x) { return x['名前']; });
+}
 function renderWorkTable() {
   var days = [];
   for (var i = 0; i < 7; i++) days.push(addDays(weekStart, i));
@@ -486,8 +499,10 @@ function renderWorkTable() {
       html += '<td data-cell-date="' + ds + '" data-cell-name="' + esc(emp['名前']) + '"' + (data.me.isAdmin ? ' style="cursor:pointer"' : '') + '>';
       if (att) html += '<span class="chip rest">' + esc(att['状態'] === '休み' ? '休' : att['状態']) + '</span>';
       tasks.forEach(function (t) {
+        var together = taskTogetherNames(t);
         html += '<span class="chip' + (t['状態'] === '完了' ? ' done' : '') + '" data-task="' + esc(t['ID']) +
-          '" data-status="' + esc(t['状態']) + '">' + (t['圃場名'] ? esc(t['圃場名']) + '・' : '') + esc(t['作業名']) + (data.me.isAdmin ? ' <span data-task-del="' + esc(t['ID']) + '" style="color:#c0392b;font-weight:bold">×</span>' : '') + '</span>';
+          '" data-status="' + esc(t['状態']) + '">' + (t['圃場名'] ? esc(t['圃場名']) + '・' : '') + esc(t['作業名']) + (data.me.isAdmin ? ' <span data-task-del="' + esc(t['ID']) + '" style="color:#c0392b;font-weight:bold">×</span>' : '') +
+          (together.length ? '<br><span style="font-size:10px;color:#4679a8">一緒：' + esc(together.join('、')) + '</span>' : '') + '</span>';
       });
       html += '</td>';
     });
@@ -548,6 +563,23 @@ function openTaskPanel(id) {
   $('taskPanelSub').textContent = t['日付'] + ' ／ ' + t['名前'] + ' ／ 現在: ' + (t['状態'] === '完了' ? '実施済み' : '未実施');
   var linked = (data.workHistory || []).filter(function (h) { return String(h['作業予定ID']) === String(id); })[0];
   $('taskMemo').value = linked ? (linked['メモ'] || '') : (t['メモ'] || '');
+  var together = taskTogetherNames(t);
+  if (together.length) $('taskPanelSub').textContent += ' ／ 一緒：' + together.join('、');
+  $('taskTogetherWrap').classList.toggle('hidden', !data.me.isAdmin);
+  if (data.me.isAdmin) {
+    var rests = data.attendance.filter(function (a) { return a['日付'] === t['日付']; });
+    $('taskTogetherNames').innerHTML = data.employees
+      .filter(function (e) { return e['名前'] !== t['名前']; })
+      .map(function (e) {
+        var n = e['名前'];
+        var already = together.indexOf(n) >= 0;
+        var r = rests.filter(function (a) { return a['名前'] === n; })[0];
+        return '<label style="display:inline-flex;align-items:center;gap:4px;border:1px solid #ccc;border-radius:999px;padding:6px 12px;margin:0;font-size:15px' +
+          (already ? ';opacity:.55' : '') + '"><input type="checkbox" class="taskTogetherCheck" value="' + esc(n) + '"' +
+          (already ? ' checked disabled' : '') + ' style="width:auto;margin:0"><span>' + esc(n) +
+          (r ? '（' + esc(r['状態']) + '）' : '') + (already ? '（一緒）' : '') + '</span></label>';
+      }).join('');
+  }
   setMsg('taskMsg', '');
   $('taskPanel').classList.remove('hidden');
   $('taskPanel').scrollIntoView({ behavior: 'smooth' });
@@ -564,6 +596,26 @@ function submitImplementation(done) {
 $('taskDone').addEventListener('click', function () { submitImplementation(true); });
 $('taskNotDone').addEventListener('click', function () { submitImplementation(false); });
 $('taskPanelClose').addEventListener('click', function () { $('taskPanel').classList.add('hidden'); });
+$('taskTogetherAdd').addEventListener('click', function () {
+  var t = data.workTasks.filter(function (x) { return String(x['ID']) === String(currentTaskId); })[0];
+  if (!t) return;
+  var selected = Array.prototype.map.call(document.querySelectorAll('.taskTogetherCheck:checked:not(:disabled)'), function (c) { return c.value; });
+  if (!selected.length) { setMsg('taskMsg', '一緒にやる人を選んでください。', 'error'); return; }
+  var done = 0;
+  selected.forEach(function (name) {
+    google.script.run
+      .withSuccessHandler(function () {
+        done++;
+        if (done === selected.length) {
+          setMsg('taskMsg', selected.join('、') + 'さんにも同じ作業を割り振りました。', 'ok');
+          loadInitial();
+        }
+      })
+      .withFailureHandler(function (err) { setMsg('taskMsg', (err && err.message) || err, 'error'); })
+      .addWorkTask({ token: token, date: t['日付'], name: name, field: t['圃場名'] || '',
+        work: t['作業名'], memo: t['メモ'] || '' });
+  });
+});
 
 function sowTaskMemo(x) {
   return [x['品目'], x['品種'], x['予定枚数'] ? x['予定枚数'] + '枚' : '']
