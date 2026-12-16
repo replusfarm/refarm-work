@@ -843,12 +843,20 @@ $('attSave').addEventListener('click', function () {
 function renderHistory() {
   var list = (data.workHistory || []).slice().sort(function (a, b) {
     return a['日付'] === b['日付'] ? (a['登録日時'] < b['登録日時'] ? 1 : -1) : (a['日付'] < b['日付'] ? 1 : -1);
-  }).slice(0, 50);
-  $('histList').innerHTML = list.map(function (x) {
+  });
+  var groups = [];
+  var groupMap = {};
+  list.forEach(function (x) {
+    var key = [x['日付'], x['圃場名'], x['作業名'], x['メモ'] || ''].join('|');
+    if (!groupMap[key]) { groupMap[key] = { first: x, names: [] }; groups.push(groupMap[key]); }
+    if (groupMap[key].names.indexOf(x['名前']) < 0) groupMap[key].names.push(x['名前']);
+  });
+  $('histList').innerHTML = groups.slice(0, 50).map(function (g) {
+    var x = g.first;
     return '<div class="list-item"><span class="badge">' + esc(x['作業名']) + '</span>' +
-      esc(x['日付']) + ' ' + esc(x['名前']) + (x['圃場名'] ? ' ／ ' + esc(x['圃場名']) : '') +
+      esc(x['日付']) + ' ' + esc(g.names.join('、')) + (x['圃場名'] ? ' ／ ' + esc(x['圃場名']) : '') +
       '<div class="sub">メモ：' + (x['メモ'] ? esc(x['メモ']) : 'なし') + '</div>' +
-      ((data.me.isAdmin || x['名前'] === data.me.name) ? '<div style="text-align:right"><button class="danger" data-hist-del="' + esc(x['ID']) + '">取り消し</button></div>' : '') + '</div>';
+      ((data.me.isAdmin || g.names.indexOf(data.me.name) >= 0) ? '<div style="text-align:right"><button class="danger" data-hist-del="' + esc(x['ID']) + '">取り消し</button></div>' : '') + '</div>';
   }).join('') || '<div class="hint">まだ作業履歴がありません。</div>';
   Array.prototype.forEach.call(document.querySelectorAll('[data-hist-del]'), function (btn) {
     btn.addEventListener('click', function () {
