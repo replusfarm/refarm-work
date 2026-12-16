@@ -150,7 +150,7 @@
         <label>一緒にやる人（管理者）</label>
         <div id="taskTogetherNames" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px"></div>
         <button id="taskTogetherAdd" class="primary">選んだ人にも同じ作業を割り振る</button>
-        <div class="hint">選んだ人の欄にも同じ作業が入り、お互いの欄に「一緒：名前」と表示されます。</div>
+        <div class="hint">選んだ人の欄にも同じ作業が入り、お互いの欄に「名前」と表示されます。</div>
       </div>
       <button id="taskPanelClose" class="secondary">閉じる</button>
     </div>
@@ -502,7 +502,7 @@ function renderWorkTable() {
         var together = taskTogetherNames(t);
         html += '<span class="chip' + (t['状態'] === '完了' ? ' done' : '') + '" data-task="' + esc(t['ID']) +
           '" data-status="' + esc(t['状態']) + '">' + (t['圃場名'] ? esc(t['圃場名']) + '・' : '') + esc(t['作業名']) + (data.me.isAdmin ? ' <span data-task-del="' + esc(t['ID']) + '" style="color:#c0392b;font-weight:bold">×</span>' : '') +
-          (together.length ? '<br><span style="font-size:10px;color:#4679a8">一緒：' + esc(together.join('、')) + '</span>' : '') + '</span>';
+          (together.length ? '<br><span style="font-size:10px;color:#4679a8">' + esc(together.join('、')) + '</span>' : '') + '</span>';
       });
       html += '</td>';
     });
@@ -564,7 +564,7 @@ function openTaskPanel(id) {
   var linked = (data.workHistory || []).filter(function (h) { return String(h['作業予定ID']) === String(id); })[0];
   $('taskMemo').value = linked ? (linked['メモ'] || '') : (t['メモ'] || '');
   var together = taskTogetherNames(t);
-  if (together.length) $('taskPanelSub').textContent += ' ／ 一緒：' + together.join('、');
+  if (together.length) $('taskPanelSub').textContent += ' ／ ' + together.join('、');
   $('taskTogetherWrap').classList.toggle('hidden', !data.me.isAdmin);
   if (data.me.isAdmin) {
     var rests = data.attendance.filter(function (a) { return a['日付'] === t['日付']; });
@@ -577,7 +577,7 @@ function openTaskPanel(id) {
         return '<label style="display:inline-flex;align-items:center;gap:4px;border:1px solid #ccc;border-radius:999px;padding:6px 12px;margin:0;font-size:15px' +
           (already ? ';opacity:.55' : '') + '"><input type="checkbox" class="taskTogetherCheck" value="' + esc(n) + '"' +
           (already ? ' checked disabled' : '') + ' style="width:auto;margin:0"><span>' + esc(n) +
-          (r ? '（' + esc(r['状態']) + '）' : '') + (already ? '（一緒）' : '') + '</span></label>';
+          (r ? '（' + esc(r['状態']) + '）' : '') + (already ? '' : '') + '</span></label>';
       }).join('');
   }
   setMsg('taskMsg', '');
