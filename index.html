@@ -180,7 +180,10 @@
       <label>マップURL（任意）</label><input id="fdMap" type="text" placeholder="Googleマップのリンクなど">
       <button id="fdSave" class="secondary">注意点・マップを保存</button>
       <div id="fdMsg" class="msg"></div>
+      <h2 style="margin-top:20px">まとめ</h2>
+      <div id="fdSummary" style="display:flex;flex-wrap:wrap;gap:8px"></div>
       <h2 style="margin-top:20px">履歴</h2>
+      <div id="fdFilters" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px"></div>
       <div id="fdHistory"></div>
     </div>
     <button class="backBtn">メニューに戻る</button>
@@ -222,7 +225,18 @@
       </div>
       <div class="cal" id="calendar-ship" style="margin-top:12px"></div>
       <div class="hint" id="shipCalEmpty"></div>
-      <div class="hint">青＝出荷予定（野菜くらぶの出荷予定を取り込んで表示します）。</div>
+      <div class="hint">青＝出荷予定（野菜くらぶの出荷予定を取り込んで表示します）。【前納】は前日納品です。出荷予定をタップすると、出荷した圃場とケース数を入れて出荷済みにできます。</div>
+    </div>
+    <div class="card hidden" id="shipDonePanel">
+      <h2 id="shipDoneTitle"></h2>
+      <div id="shipDoneSub" class="sub"></div>
+      <div id="shipDoneList"></div>
+      <label>出荷した圃場とケース数</label>
+      <div id="shipAllocRows"></div>
+      <button id="shipAllocAddRow" class="secondary">圃場を追加する</button>
+      <button id="shipDoneSave" class="primary">出荷済みにする</button>
+      <div id="shipDoneMsg" class="msg"></div>
+      <button id="shipDoneClose" class="secondary">閉じる</button>
     </div>
     <button class="backBtn">メニューに戻る</button>
   </div>
@@ -610,6 +624,72 @@ $('sowAssignAdd').addEventListener('click', function () {
   });
 });
 
+function shipDoneFor(x) {
+  return (data.shippingDone || []).filter(function (d) {
+    return d['日付'] === x['日付'] && d['得意先'] === x['得意先'] && d['品目・規格'] === x['品目・規格'];
+  });
+}
+var currentShipId = '';
+function shipAllocRowHtml(field, cases) {
+  var opts = data.fields.map(function (f) {
+    return '<option value="' + esc(f['圃場名']) + '"' + (f['圃場名'] === field ? ' selected' : '') + '>' + esc(f['圃場名']) + '</option>';
+  }).join('');
+  return '<div class="row shipAllocRow" style="margin-top:8px"><select class="shipAllocField">' + opts + '</select>' +
+    '<input class="shipAllocCases" type="number" inputmode="numeric" min="0" value="' + esc(cases) + '" style="max-width:110px">' +
+    '<span style="flex:none">ケース</span></div>';
+}
+function openShipDone(id) {
+  var x = (data.shipping || []).filter(function (s) { return String(s['ID']) === String(id); })[0];
+  if (!x) return;
+  currentShipId = id;
+  var done = shipDoneFor(x);
+  $('shipDoneTitle').textContent =
+    (String(x['備考'] || '').indexOf('前日納品') >= 0 ? '【前納】' : '') +
+    x['品目・規格'] + ' ' + x['数量'] + (x['単位'] || '');
+  $('shipDoneSub').textContent = x['日付'] + ' ／ ' + x['得意先'] +
+    (x['備考'] ? ' ／ ' + x['備考'] : '');
+  $('shipDoneList').innerHTML = done.length ? done.map(function (d) {
+    return '<div class="list-item"><span class="badge">出荷済み</span>' + esc(d['圃場名']) + 'から ' +
+      esc(d['ケース数']) + esc(d['単位'] || '箱') +
+      '<div style="text-align:right"><button class="danger" data-ship-undone="' + esc(d['ID']) + '">取り消し</button></div></div>';
+  }).join('') : '<div class="hint">まだ出荷済みになっていません。</div>';
+  Array.prototype.forEach.call(document.querySelectorAll('[data-ship-undone]'), function (btn) {
+    btn.addEventListener('click', function () {
+      if (!confirm('この出荷済みを取り消しますか？（圃場カルテの記録も消えます）')) return;
+      google.script.run.withSuccessHandler(loadInitial)
+        .withFailureHandler(function (err) { setMsg('shipDoneMsg', (err && err.message) || err, 'error'); })
+        .unmarkShipped(btn.getAttribute('data-ship-undone'), token);
+    });
+  });
+  var doneCases = done.reduce(function (s, d) { return s + Number(d['ケース数'] || 0); }, 0);
+  var remain = Math.max(Number(x['数量'] || 0) - doneCases, 0);
+  $('shipAllocRows').innerHTML = shipAllocRowHtml('', remain || x['数量']);
+  setMsg('shipDoneMsg', '');
+  $('shipDonePanel').classList.remove('hidden');
+  $('shipDonePanel').scrollIntoView({ behavior: 'smooth' });
+}
+$('shipAllocAddRow').addEventListener('click', function () {
+  $('shipAllocRows').insertAdjacentHTML('beforeend', shipAllocRowHtml('', ''));
+});
+$('shipDoneClose').addEventListener('click', function () { $('shipDonePanel').classList.add('hidden'); });
+$('shipDoneSave').addEventListener('click', function () {
+  var x = (data.shipping || []).filter(function (s) { return String(s['ID']) === String(currentShipId); })[0];
+  if (!x) return;
+  var allocations = Array.prototype.map.call(document.querySelectorAll('.shipAllocRow'), function (row) {
+    return { field: row.querySelector('.shipAllocField').value,
+      cases: Number(row.querySelector('.shipAllocCases').value || 0) };
+  }).filter(function (a) { return a.field && a.cases > 0; });
+  if (!allocations.length) { setMsg('shipDoneMsg', '圃場とケース数を入力してください。', 'error'); return; }
+  google.script.run
+    .withSuccessHandler(function () {
+      setMsg('shipDoneMsg', '出荷済みにしました。圃場カルテにも反映されます。', 'ok');
+      loadInitial();
+    })
+    .withFailureHandler(function (err) { setMsg('shipDoneMsg', (err && err.message) || err, 'error'); })
+    .markShipped({ token: token, date: x['日付'], customer: x['得意先'], item: x['品目・規格'],
+      unit: x['単位'] || '箱', allocations: allocations });
+});
+
 function renderCalendars() {
   renderCalendar('sow');
   renderCalendar('ship');
@@ -644,8 +724,15 @@ function renderCalendar(kind) {
       });
     } else if (kind === 'ship') {
       (data.shipping || []).filter(function (x) { return x['日付'] === ds; }).forEach(function (x) {
-        html += '<span class="ev ship">' + esc(x['品目・規格']) + ' ' + esc(x['数量']) + esc(x['単位'] || '') +
-          (x['得意先'] ? '（' + esc(x['得意先']) + '）' : '') + '</span>';
+        var done = shipDoneFor(x);
+        var doneCases = done.reduce(function (s, d) { return s + Number(d['ケース数'] || 0); }, 0);
+        html += '<span class="ev ship" data-ship-done="' + esc(x['ID']) + '" style="cursor:pointer' +
+          (done.length ? ';background:#dcead6' : '') + '">' +
+          (String(x['備考'] || '').indexOf('前日納品') >= 0 ? '<b>【前納】</b>' : '') +
+          esc(x['品目・規格']) + ' ' + esc(x['数量']) + esc(x['単位'] || '') +
+          (x['得意先'] ? '（' + esc(x['得意先']) + '）' : '') +
+          (done.length ? ' ✓出荷済み ' + doneCases + esc(x['単位'] || '箱') + '（' +
+            esc(done.map(function (d) { return d['圃場名']; }).join('、')) + '）' : '') + '</span>';
       });
     }
     html += '</span></div>';
@@ -654,6 +741,11 @@ function renderCalendar(kind) {
   if (kind === 'sow' && data.me.isAdmin) {
     Array.prototype.forEach.call(document.querySelectorAll('[data-sow-assign]'), function (chip) {
       chip.addEventListener('click', function () { openSowAssign(chip.getAttribute('data-sow-assign')); });
+    });
+  }
+  if (kind === 'ship') {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-ship-done]'), function (chip) {
+      chip.addEventListener('click', function () { openShipDone(chip.getAttribute('data-ship-done')); });
     });
   }
   $('sowCalEmpty').textContent = data.sowing.length ? '' : '播種予定はまだありません。';
@@ -747,6 +839,88 @@ function renderFieldList() {
   var fields = data.fields.filter(function (f) { return f['圃場名'].indexOf(q) >= 0; });
   fillSelect('fieldSelect', fields.map(function (f) { return f['圃場名']; }));
 }
+var fdHist = [];
+var fdFilter = 'すべて';
+var FD_TYPES = {
+  '出荷': { icon: '🚚', color: '#4679a8', bg: '#dde8f5' },
+  '施肥': { icon: '🌱', color: '#287b45', bg: '#dcead6' },
+  '定植': { icon: '🌿', color: '#7a9a2e', bg: '#eef3d8' },
+  '作業': { icon: '🛠️', color: '#b07d2b', bg: '#fdf0d5' }
+};
+function renderFdSummary() {
+  var cards = [];
+  function totals(type) {
+    var t = {};
+    fdHist.filter(function (h) { return h['種別'] === type; }).forEach(function (h) {
+      if (!t[h['内容']]) t[h['内容']] = { qty: 0, unit: h['単位'] || '' };
+      t[h['内容']].qty += Number(h['数量'] || 0);
+    });
+    return Object.keys(t).map(function (k) { return k + ' ' + t[k].qty + t[k].unit; }).join('、');
+  }
+  var ship = totals('出荷');
+  cards.push({ title: '🚚 出荷合計', body: ship || 'まだなし' });
+  var fert = totals('施肥');
+  if (fert) cards.push({ title: '🌱 施肥合計', body: fert });
+  var plant = totals('定植');
+  if (plant) cards.push({ title: '🌿 定植合計', body: plant });
+  var workCount = fdHist.filter(function (h) { return h['種別'] === '作業'; }).length;
+  cards.push({ title: '🛠️ 作業', body: workCount + '件' });
+  $('fdSummary').innerHTML = cards.map(function (c) {
+    return '<div style="flex:1 1 140px;background:#f1f6f2;border-radius:12px;padding:10px 12px">' +
+      '<div style="font-weight:bold;font-size:14px">' + esc(c.title) + '</div>' +
+      '<div style="font-size:14px;margin-top:4px;line-height:1.5">' + esc(c.body) + '</div></div>';
+  }).join('');
+  var types = ['すべて'].concat(Object.keys(FD_TYPES).filter(function (t) {
+    return fdHist.some(function (h) { return h['種別'] === t; });
+  }));
+  if (types.indexOf(fdFilter) < 0) fdFilter = 'すべて';
+  $('fdFilters').innerHTML = types.map(function (t) {
+    var active = t === fdFilter;
+    return '<button class="small" data-fd-filter="' + esc(t) + '" style="border-radius:999px;' +
+      (active ? 'background:#20533d;color:white' : 'background:#e5eee7;color:#20533d') + '">' +
+      (FD_TYPES[t] ? FD_TYPES[t].icon + ' ' : '') + esc(t) + '</button>';
+  }).join('');
+  Array.prototype.forEach.call(document.querySelectorAll('[data-fd-filter]'), function (btn) {
+    btn.addEventListener('click', function () {
+      fdFilter = btn.getAttribute('data-fd-filter');
+      renderFdSummary();
+      renderFdHistory();
+    });
+  });
+}
+function renderFdHistory() {
+  var list = fdHist.filter(function (h) { return fdFilter === 'すべて' || h['種別'] === fdFilter; }).slice(0, 200);
+  if (!list.length) {
+    $('fdHistory').innerHTML = '<div class="hint">この種類の履歴はありません。</div>';
+    return;
+  }
+  var html = '';
+  var lastMonth = '';
+  list.forEach(function (h) {
+    var month = String(h['日付'] || '').slice(0, 7);
+    if (month !== lastMonth) {
+      lastMonth = month;
+      var parts = month.split('-');
+      html += '<div style="font-weight:bold;background:#e8f2ea;border-radius:8px;padding:6px 10px;margin:14px 0 6px">' +
+        (parts.length === 2 ? parts[0] + '年' + Number(parts[1]) + '月' : esc(month)) + '</div>';
+    }
+    var t = FD_TYPES[h['種別']] || { icon: '・', color: '#666', bg: '#eee' };
+    var day = String(h['日付'] || '').slice(8, 10);
+    html += '<div style="display:flex;gap:10px;padding:8px 4px;border-bottom:1px solid #eee;align-items:flex-start">' +
+      '<div style="flex:none;width:44px;text-align:center"><div style="font-weight:bold;font-size:16px">' +
+      (day ? Number(day) + '日' : '') + '</div><div style="font-size:11px;color:#666">' + esc(String(h['日付'] || '').slice(5)) + '</div></div>' +
+      '<div style="flex:1;min-width:0">' +
+      '<span style="display:inline-block;background:' + t.bg + ';color:' + t.color +
+      ';border-radius:999px;padding:2px 10px;font-size:13px;font-weight:bold">' + t.icon + ' ' + esc(h['種別']) + '</span> ' +
+      '<b>' + esc(h['内容']) + '</b>' +
+      (h['数量'] ? ' <span style="font-weight:bold">' + esc(h['数量']) + esc(h['単位']) + '</span>' : '') +
+      (h['種別'] === '作業'
+        ? '<div class="sub">' + esc(h['メモ'] || '') + (String(h['メモ'] || '').indexOf('／') >= 0 ? '' : '／メモ：なし') + '</div>'
+        : (h['メモ'] ? '<div class="sub">' + esc(h['メモ']) + '</div>' : '')) +
+      '</div></div>';
+  });
+  $('fdHistory').innerHTML = html;
+}
 $('fieldSearch').addEventListener('input', renderFieldList);
 $('fieldSelect').addEventListener('change', function () {
   var name = $('fieldSelect').value;
@@ -762,14 +936,10 @@ $('fieldSelect').addEventListener('change', function () {
   google.script.run
     .withSuccessHandler(function (hist) {
       hist.sort(function (a, b) { return a['日付'] < b['日付'] ? 1 : -1; });
-      $('fdHistory').innerHTML = hist.slice(0, 100).map(function (h) {
-        return '<div class="list-item"><span class="badge">' + esc(h['種別']) + '</span>' +
-          esc(h['日付']) + ' ' + esc(h['内容']) +
-          (h['数量'] ? ' ' + esc(h['数量']) + esc(h['単位']) : '') +
-          (h['種別'] === '作業'
-            ? '<div class="sub">' + esc(h['メモ'] || '') + (String(h['メモ'] || '').indexOf('／') >= 0 ? '' : '／メモ：なし') + '</div>'
-            : (h['メモ'] ? '<div class="sub">' + esc(h['メモ']) + '</div>' : '')) + '</div>';
-      }).join('') || '<div class="hint">履歴がありません。</div>';
+      fdHist = hist;
+      fdFilter = 'すべて';
+      renderFdSummary();
+      renderFdHistory();
     })
     .withFailureHandler(function (err) { $('fdHistory').innerHTML = '<div class="hint">' + esc((err && err.message) || err) + '</div>'; })
     .getFieldHistory(name, token);
