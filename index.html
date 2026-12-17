@@ -287,7 +287,7 @@
       <h2 style="margin-top:16px">圃場ごとの原価・歩留まり</h2>
       <label>対象年</label>
       <select id="costYear"><option value="2026">2026年</option><option value="2027">2027年</option><option value="">全期間</option></select>
-      <div class="hint">人件費は勤怠の実働時間をその日の作業数で割って振り分け。資材費は施肥量×単価（単価未登録の資材は0円で表示）。歩留まりは定植枚数×200本と出荷個数（レタス16・キャベツ8・ミニ白菜12・かき菜30パック／ケース）から計算。</div>
+      <div class="hint">人件費は勤怠の実働時間をその日の作業数で割って振り分け。資材費は施肥量×単価（単価未登録の資材は0円で表示）。歩留まりは定植枚数×200本と出荷個数（レタス16・キャベツ8・ミニ白菜12・かき菜30パック／ケース）から計算。1回目と2回目の作付けは分けて表示し、マルチ代は1回目だけに入ります（2回目は再利用）。</div>
       <div id="costList" style="margin-top:10px"></div>
       <div id="costMsg" class="msg"></div>
     </div>
@@ -968,7 +968,7 @@ function renderCostSummary(c) {
     var maxCpc = Math.max.apply(null, ranked.map(function (f) { return f.costPerCase; }));
     html += '<h3 style="margin:14px 0 4px">1ケース原価が安い圃場</h3>' +
       ranked.map(function (f) {
-        return barRow(f.name, f.costPerCase, maxCpc, '#287b45', yen(f.costPerCase));
+        return barRow(f.name + ' ' + (f.crop || ''), f.costPerCase, maxCpc, '#287b45', yen(f.costPerCase));
       }).join('');
   }
   var yld = c.fields.filter(function (f) { return f.yieldRate !== null; })
@@ -976,7 +976,7 @@ function renderCostSummary(c) {
   if (yld.length) {
     html += '<h3 style="margin:14px 0 4px">歩留まりが高い圃場</h3>' +
       yld.map(function (f) {
-        return barRow(f.name, f.yieldRate, 100, '#e6a817', f.yieldRate + '%');
+        return barRow(f.name + ' ' + (f.crop || ''), f.yieldRate, 100, '#e6a817', f.yieldRate + '%');
       }).join('');
   }
   $('costGraphs').innerHTML = html;
@@ -998,7 +998,7 @@ function renderCost(c) {
       (f.casesPer1000Seeds !== null ? ' ／ 1000粒あたり ' + f.casesPer1000Seeds + 'ケース' : ''));
     if (f.casesPerArea !== null) lines.push('1反あたり ' + f.casesPerArea + 'ケース（' + f.area + '反）');
     if (f.unknownMaterials.length) lines.push('単価未登録：' + f.unknownMaterials.join('、'));
-    return '<div class="list-item"><strong>' + esc(f.name) + '</strong>' +
+    return '<div class="list-item"><strong>' + esc(f.name) + ' ' + esc(f.crop || '') + '</strong>' +
       (f.item ? '（' + esc(f.item) + '）' : '') +
       lines.map(function (l) { return '<div class="sub">' + esc(l) + '</div>'; }).join('') + '</div>';
   }).join('') || '<div class="hint">まだ原価の記録がありません。</div>') +
