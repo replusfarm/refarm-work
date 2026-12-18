@@ -1183,7 +1183,9 @@ $('fieldSelect').addEventListener('change', function () {
   if (!f) return;
   $('fieldDetail').classList.remove('hidden');
   $('fdName').textContent = name;
-  $('fdBasic').textContent = '品目: ' + (f['品目'] || '-') + ' ／ 面積: ' + (f['面積'] || '-') +
+  $('fdBasic').textContent = '品目: ' + (f['品目'] || '-') +
+    (f['品目（2回目）'] && f['品目（2回目）'] !== f['品目'] ? '（2回目：' + f['品目（2回目）'] + '）' : '') +
+    ' ／ 面積: ' + (f['面積'] || '-') +
     ' ／ マルチ: ' + (f['マルチ本数'] || '-') + '本';
   $('fdNote').value = f['注意点'] || '';
   $('fdMap').value = f['マップURL'] || '';
