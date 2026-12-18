@@ -287,7 +287,7 @@
       <h2 style="margin-top:16px">圃場ごとの原価・歩留まり</h2>
       <label>対象年</label>
       <select id="costYear"><option value="2026">2026年</option><option value="2027">2027年</option><option value="">全期間</option></select>
-      <div class="hint">人件費は勤怠の実働時間をその日の作業数で割って振り分け。資材費は施肥量×単価（単価未登録の資材は0円で表示）。歩留まりは定植枚数×200本と出荷個数（レタス16・キャベツ8・ミニ白菜12・かき菜30パック／ケース）から計算。1回目と2回目の作付けは分けて表示し、マルチ代は1回目だけに入ります（2回目は再利用）。</div>
+      <div class="hint">人件費は勤怠の実働時間をその日の作業数で割って振り分け。資材費は施肥量×単価（単価未登録の資材は0円で表示）。歩留まりは定植枚数×200本と出荷個数（レタス16・キャベツ8・ミニ白菜12・かき菜30パック／ケース）から計算。人参は1本130g・10kg入り1ケース（約77本）として、播種した粒数から計算。1回目と2回目の作付けは分けて表示し、マルチ代は1回目だけに入ります（2回目は再利用）。</div>
       <div id="costList" style="margin-top:10px"></div>
       <div id="costMsg" class="msg"></div>
     </div>
@@ -306,7 +306,7 @@
       <label>圃場</label><select id="seedField"></select>
       <label>蒔いた粒数</label><input id="seedCount" type="number" inputmode="numeric" placeholder="例：50000">
       <button id="seedAdd" class="primary">播種量を記録</button>
-      <div class="hint">人参は重さ出荷のため、歩留まりは「1000粒あたり何ケース」「1反あたり何ケース」で表示します。</div>
+      <div class="hint">人参の歩留まりは、1本130g・10kg入り1ケース（約77本）として、播種した粒数に対する出荷本数で表示します。</div>
       <div id="seedList" style="margin-top:10px"></div>
     </div>
     <div class="card">
@@ -995,6 +995,7 @@ function renderCost(c) {
     if (f.planted > 0) lines.push('定植 ' + f.trays + '枚（' + f.planted.toLocaleString() + '本）' +
       (f.yieldRate !== null ? ' ／ 歩留まり ' + f.yieldRate + '%' : ' ／ 歩留まり：出荷記録待ち'));
     if (f.seeds > 0) lines.push('播種 ' + f.seeds.toLocaleString() + '粒' +
+      (f.yieldRate !== null ? ' ／ 歩留まり ' + f.yieldRate + '%' : ' ／ 歩留まり：出荷記録待ち') +
       (f.casesPer1000Seeds !== null ? ' ／ 1000粒あたり ' + f.casesPer1000Seeds + 'ケース' : ''));
     if (f.casesPerArea !== null) lines.push('1反あたり ' + f.casesPerArea + 'ケース（' + f.area + '反）');
     if (f.unknownMaterials.length) lines.push('単価未登録：' + f.unknownMaterials.join('、'));
