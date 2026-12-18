@@ -924,7 +924,7 @@ function renderHistory() {
   });
 }
 
-function yen(n) { return Number(n || 0).toLocaleString() + '円'; }
+function yen(n) { return Math.round(Number(n || 0)).toLocaleString() + '円'; }
 function fmtCases(n) { return Math.round(Number(n || 0)).toLocaleString(); }
 function loadCost() {
   $('costList').innerHTML = '<div class="hint">計算中…</div>';
@@ -957,7 +957,9 @@ function renderCostSummary(c) {
       .map(function (x) {
         return '<div style="background:#f1f6f2;border-radius:12px;padding:10px">' +
           '<div class="sub">' + x[0] + '</div><div style="font-size:19px;font-weight:bold">' + x[1] + '</div></div>';
-      }).join('') + '</div>';
+      }).join('') + '</div>' +
+    '<div class="sub">原価合計・人件費は圃場に振り分けた分だけです。未振り分け人件費 ' +
+    yen(c.unallocated ? c.unallocated.cost : 0) + ' は下の「年ごとの原価」に含まれます。</div>';
   var html = '';
   if (c.yearly && c.yearly.length) {
     var maxCases = Math.max.apply(null, c.yearly.map(function (y) { return Math.max(y.shippedCases, y.harvestedCases || 0); }).concat([1]));
@@ -1021,7 +1023,7 @@ function renderCost(c) {
     (c.incompleteDays ? ' ／ 打刻がそろっていない日 ' + c.incompleteDays + '件は除く' : '') + '</div>';
   $('retList').innerHTML = c.returns.map(function (r) {
     return '<div class="list-item">' + esc(r['日付']) + ' ' + esc(r['圃場名']) + ' ' + esc(r['品目・規格']) +
-      ' ' + esc(r['ケース数']) + 'ケース' +
+      ' ' + fmtCases(r['ケース数']) + 'ケース' +
       '<div style="text-align:right"><button class="danger" data-ret-del="' + esc(r['ID']) + '">取り消し</button></div></div>';
   }).join('') || '<div class="hint">返品の記録はまだありません。</div>';
   $('seedList').innerHTML = c.seedRecords.map(function (r) {
