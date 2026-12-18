@@ -925,6 +925,7 @@ function renderHistory() {
 }
 
 function yen(n) { return Number(n || 0).toLocaleString() + '円'; }
+function fmtCases(n) { return Math.round(Number(n || 0)).toLocaleString(); }
 function loadCost() {
   $('costList').innerHTML = '<div class="hint">計算中…</div>';
   google.script.run
@@ -951,7 +952,7 @@ function renderCostSummary(c) {
   $('costSummary').innerHTML =
     '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0">' +
     [['原価合計', yen(total)], ['1ケース原価', net > 0 ? yen(Math.round(total / net)) : '—'],
-     ['収穫・出荷', tot.shipped + 'ケース'], ['返品', tot.returned + 'ケース'],
+     ['収穫・出荷', fmtCases(tot.shipped) + 'ケース'], ['返品', fmtCases(tot.returned) + 'ケース'],
      ['資材費', yen(tot.material)], ['人件費', yen(tot.labor)]]
       .map(function (x) {
         return '<div style="background:#f1f6f2;border-radius:12px;padding:10px">' +
@@ -963,8 +964,8 @@ function renderCostSummary(c) {
     var maxCost = Math.max.apply(null, c.yearly.map(function (y) { return y.totalCost; }).concat([1]));
     html += '<h3 style="margin:14px 0 4px">年ごとの収穫・返品（ケース）</h3>' +
       c.yearly.map(function (y) {
-        return barRow(y.year + '年 収穫', Math.max(y.shippedCases, y.harvestedCases || 0), maxCases, '#287b45', Math.max(y.shippedCases, y.harvestedCases || 0) + 'ケース') +
-          barRow(y.year + '年 返品', y.returnedCases, maxCases, '#c0392b', y.returnedCases + 'ケース');
+        return barRow(y.year + '年 収穫', Math.max(y.shippedCases, y.harvestedCases || 0), maxCases, '#287b45', fmtCases(Math.max(y.shippedCases, y.harvestedCases || 0)) + 'ケース') +
+          barRow(y.year + '年 返品', y.returnedCases, maxCases, '#c0392b', fmtCases(y.returnedCases) + 'ケース');
       }).join('');
     html += '<h3 style="margin:14px 0 4px">年ごとの原価</h3>' +
       c.yearly.map(function (y) {
@@ -1001,15 +1002,15 @@ function renderCost(c) {
     var lines = [];
     lines.push('資材費 ' + yen(f.materialCost) + ' ／ 人件費 ' + yen(f.laborCost) +
       '（' + Math.round(f.laborMinutes / 60 * 10) / 10 + '時間）／ 合計 ' + yen(f.totalCost));
-    lines.push('収穫 ' + f.harvestCases + 'ケース ／ 出荷 ' + f.shippedCases + 'ケース ／ 返品 ' + f.returnedCases + 'ケース' +
+    lines.push('収穫 ' + fmtCases(f.harvestCases) + 'ケース ／ 出荷 ' + fmtCases(f.shippedCases) + 'ケース ／ 返品 ' + fmtCases(f.returnedCases) + 'ケース' +
       (f.costPerCase !== null ? ' ／ 1ケース原価 ' + yen(f.costPerCase) : ''));
     if (f.planted > 0) lines.push('定植 ' + f.trays + '枚（' + f.planted.toLocaleString() + '本）' +
       (f.yieldRate !== null ? ' ／ 歩留まり ' + f.yieldRate + '%' : ' ／ 歩留まり：出荷記録待ち'));
     if (f.seeds > 0) lines.push('播種 ' + f.seeds.toLocaleString() + '粒' +
       (f.yieldRate !== null ? ' ／ 歩留まり ' + f.yieldRate + '%' : ' ／ 歩留まり：出荷記録待ち') +
-      (f.casesPer1000Seeds !== null ? ' ／ 1000粒あたり ' + f.casesPer1000Seeds + 'ケース' : ''));
+      (f.casesPer1000Seeds !== null ? ' ／ 1000粒あたり ' + fmtCases(f.casesPer1000Seeds) + 'ケース' : ''));
     if (f.crop === '1回目' && f.mulchCount > 0) lines.push('マルチ ' + f.mulchCount + '本');
-    if (f.casesPerArea !== null) lines.push('1反あたり ' + f.casesPerArea + 'ケース（' + f.area + '反）');
+    if (f.casesPerArea !== null) lines.push('1反あたり ' + fmtCases(f.casesPerArea) + 'ケース（' + f.area + '反）');
     if (f.unknownMaterials.length) lines.push('単価未登録：' + f.unknownMaterials.join('、'));
     return '<div class="list-item"><strong>' + esc(f.name) + ' ' + esc(f.crop || '') + '</strong>' +
       (f.item ? '（' + esc(f.item) + '）' : '') +
