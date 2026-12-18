@@ -140,6 +140,9 @@
     <div class="card hidden" id="taskPanel">
       <h2 id="taskPanelTitle"></h2>
       <div id="taskPanelSub" class="sub"></div>
+      <div id="taskMulchWrap" class="hidden">
+        <label>マルチ使用本数（本）</label><input id="taskMulch" type="number" min="0" step="any" inputmode="decimal" placeholder="例：3">
+      </div>
       <label>メモ（任意）</label><input id="taskMemo" type="text" placeholder="例：午前中で終了">
       <div class="implButtons">
         <button id="taskDone">実施</button>
@@ -608,6 +611,8 @@ function openTaskPanel(id) {
   $('taskPanelSub').textContent = t['日付'] + ' ／ ' + t['名前'] + ' ／ 現在: ' + (t['状態'] === '完了' ? '実施済み' : '未実施');
   var linked = (data.workHistory || []).filter(function (h) { return String(h['作業予定ID']) === String(id); })[0];
   $('taskMemo').value = linked ? (linked['メモ'] || '') : (t['メモ'] || '');
+  $('taskMulchWrap').classList.toggle('hidden', t['作業名'] !== 'マルチ張');
+  $('taskMulch').value = linked && linked['マルチ本数'] ? linked['マルチ本数'] : '';
   var together = taskTogetherNames(t);
   if (together.length) $('taskPanelSub').textContent += ' ／ ' + together.join('、');
   $('taskTogetherWrap').classList.toggle('hidden', !data.me.isAdmin);
@@ -630,13 +635,18 @@ function openTaskPanel(id) {
   $('taskPanel').scrollIntoView({ behavior: 'smooth' });
 }
 function submitImplementation(done) {
+  var t = data.workTasks.filter(function (x) { return String(x['ID']) === String(currentTaskId); })[0];
+  if (done && t && t['作業名'] === 'マルチ張' && !(Number($('taskMulch').value) > 0)) {
+    setMsg('taskMsg', 'マルチを何本使ったか入力してください。', 'error');
+    return;
+  }
   google.script.run
     .withSuccessHandler(function () {
       setMsg('taskMsg', done ? '実施として記録しました。圃場カルテにも反映されます。' : '未実施に戻しました。', 'ok');
       loadInitial();
     })
     .withFailureHandler(function (err) { setMsg('taskMsg', (err && err.message) || err, 'error'); })
-    .setTaskImplementation(currentTaskId, done, $('taskMemo').value, token);
+    .setTaskImplementation(currentTaskId, done, $('taskMemo').value, token, $('taskMulch').value);
 }
 $('taskDone').addEventListener('click', function () { submitImplementation(true); });
 $('taskNotDone').addEventListener('click', function () { submitImplementation(false); });
@@ -900,6 +910,7 @@ function renderHistory() {
     var x = g.first;
     return '<div class="list-item"><span class="badge">' + esc(x['作業名']) + '</span>' +
       esc(x['日付']) + ' ' + esc(g.names.join('、')) + (x['圃場名'] ? ' ／ ' + esc(x['圃場名']) : '') +
+      (x['マルチ本数'] ? '<div class="sub">マルチ：' + esc(x['マルチ本数']) + '本</div>' : '') +
       '<div class="sub">メモ：' + (x['メモ'] ? esc(x['メモ']) : 'なし') + '</div>' +
       ((data.me.isAdmin || g.names.indexOf(data.me.name) >= 0) ? '<div style="text-align:right"><button class="danger" data-hist-del="' + esc(x['ID']) + '">取り消し</button></div>' : '') + '</div>';
   }).join('') || '<div class="hint">まだ作業履歴がありません。</div>';
@@ -997,6 +1008,7 @@ function renderCost(c) {
     if (f.seeds > 0) lines.push('播種 ' + f.seeds.toLocaleString() + '粒' +
       (f.yieldRate !== null ? ' ／ 歩留まり ' + f.yieldRate + '%' : ' ／ 歩留まり：出荷記録待ち') +
       (f.casesPer1000Seeds !== null ? ' ／ 1000粒あたり ' + f.casesPer1000Seeds + 'ケース' : ''));
+    if (f.crop === '1回目' && f.mulchCount > 0) lines.push('マルチ ' + f.mulchCount + '本');
     if (f.casesPerArea !== null) lines.push('1反あたり ' + f.casesPerArea + 'ケース（' + f.area + '反）');
     if (f.unknownMaterials.length) lines.push('単価未登録：' + f.unknownMaterials.join('、'));
     return '<div class="list-item"><strong>' + esc(f.name) + ' ' + esc(f.crop || '') + '</strong>' +
