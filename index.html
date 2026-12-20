@@ -286,7 +286,7 @@
   <div id="view-market" class="hidden">
     <div class="card">
       <h2>市況（レタス・キャベツ・人参）</h2>
-      <div class="hint">毎週土曜17時に更新。市場・産地ごとに量目と規格を分けて表示します。規格が公表されていない市場は「規格：－」です。見通しは1〜2週間先の目安で、天気や入荷量で変わります。</div>
+      <div class="hint">開市日（月〜土）17時に更新。市場・産地ごとに量目と規格を分けて表示します。規格が公表されていない市場は「規格：－」です。見通しは1〜2週間先の目安で、天気や入荷量で変わります。</div>
       <div id="marketItems" style="display:flex;gap:8px;margin-top:10px"></div>
       <div id="marketBody" style="margin-top:10px"></div>
     </div>
@@ -975,7 +975,7 @@ function renderMarket() {
   var fc = (marketData.forecasts || []).filter(function (f) { return f['品目'] === marketItem; })[0];
   var rows = (marketData.rows || []).filter(function (r) { return r['品目'] === marketItem; });
   if (!rows.length && !fc) {
-    $('marketBody').innerHTML = '<div class="hint">市況データはまだありません。毎週土曜17時に更新されます。</div>';
+    $('marketBody').innerHTML = '<div class="hint">市況データはまだありません。開市日（月〜土）17時に更新されます。</div>';
     return;
   }
   var html = '';
