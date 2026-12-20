@@ -103,6 +103,7 @@
         <button class="alt" data-view="cal-sow">種まきカレンダー</button>
         <button class="alt" data-view="cal-ship">出荷カレンダー</button>
         <button class="alt" data-view="cal-att">出勤カレンダー</button>
+        <button class="alt" data-view="market">市況</button>
       </div>
       <button class="majestyBtn" data-view="majesty">Majesty</button>
     </div>
@@ -281,6 +282,17 @@
     <button class="backBtn">メニューに戻る</button>
   </div>
 
+  <!-- 市況（全員） -->
+  <div id="view-market" class="hidden">
+    <div class="card">
+      <h2>市況（レタス・キャベツ・人参）</h2>
+      <div class="hint">毎週土曜17時に更新。市場・産地ごとに量目と規格を分けて表示します。規格が公表されていない市場は「規格：－」です。見通しは1〜2週間先の目安で、天気や入荷量で変わります。</div>
+      <div id="marketItems" style="display:flex;gap:8px;margin-top:10px"></div>
+      <div id="marketBody" style="margin-top:10px"></div>
+    </div>
+    <button class="backBtn">メニューに戻る</button>
+  </div>
+
   <!-- Majesty（管理者） -->
   <div id="view-majesty" class="hidden">
     <div class="card">
@@ -425,7 +437,7 @@ $('logoutButton').addEventListener('click', function () {
 });
 
 function showView(v) {
-  ['menu','work','cal-sow','cal-ship','cal-att','att','majesty','field'].forEach(function (x) {
+  ['menu','work','cal-sow','cal-ship','cal-att','att','majesty','field','market'].forEach(function (x) {
     $('view-' + x).classList.toggle('hidden', x !== v);
   });
   window.scrollTo(0, 0);
@@ -439,6 +451,7 @@ Array.prototype.forEach.call(document.querySelectorAll('[data-view]'), function 
     }
     showView(v);
     if (v === 'majesty') loadCost();
+    if (v === 'market') loadMarket();
   });
 });
 Array.prototype.forEach.call(document.querySelectorAll('.backBtn'), function (btn) {
@@ -940,6 +953,56 @@ function barRow(label, value, max, color, text) {
     '<span style="flex:1;background:#e8efe9;border-radius:6px;height:16px;overflow:hidden">' +
     '<span style="display:block;height:16px;width:' + pct + '%;background:' + color + '"></span></span>' +
     '<span style="width:118px;flex:none;text-align:right">' + esc(text) + '</span></div>';
+}
+var marketData = null;
+var marketItem = 'レタス';
+function loadMarket() {
+  $('marketBody').innerHTML = '<div class="hint">読み込み中…</div>';
+  google.script.run
+    .withSuccessHandler(function (d) { marketData = d; renderMarket(); })
+    .withFailureHandler(function (err) { $('marketBody').innerHTML = '<div class="hint">' + esc((err && err.message) || err) + '</div>'; })
+    .getMarketData(token);
+}
+function renderMarket() {
+  if (!marketData) return;
+  var items = ['レタス', 'キャベツ', '人参'];
+  $('marketItems').innerHTML = items.map(function (it) {
+    return '<button class="small' + (it === marketItem ? '' : ' secondary') + '" data-market-item="' + it + '">' + it + '</button>';
+  }).join('');
+  Array.prototype.forEach.call(document.querySelectorAll('[data-market-item]'), function (b) {
+    b.addEventListener('click', function () { marketItem = b.getAttribute('data-market-item'); renderMarket(); });
+  });
+  var fc = (marketData.forecasts || []).filter(function (f) { return f['品目'] === marketItem; })[0];
+  var rows = (marketData.rows || []).filter(function (r) { return r['品目'] === marketItem; });
+  if (!rows.length && !fc) {
+    $('marketBody').innerHTML = '<div class="hint">市況データはまだありません。毎週土曜17時に更新されます。</div>';
+    return;
+  }
+  var html = '';
+  if (fc) {
+    html += '<div class="list-item"><strong>見通し</strong><div>' + esc(fc['見通し']) + '</div>' +
+      (fc['根拠'] ? '<div class="sub">根拠：' + esc(fc['根拠']) + '</div>' : '') +
+      '<div class="sub">更新：' + esc(fc['更新日時'] || '-') + '</div></div>';
+  }
+  var groups = {};
+  rows.forEach(function (r) {
+    var k = '量目 ' + (r['量目'] || '-') + ' ／ 規格 ' + (r['規格'] || '－');
+    if (!groups[k]) groups[k] = [];
+    groups[k].push(r);
+  });
+  Object.keys(groups).sort().forEach(function (k) {
+    html += '<h3 style="margin:14px 0 4px">' + esc(k) + '</h3>';
+    groups[k].forEach(function (r) {
+      var price = function (v) { return v === '' || v === null || v === undefined ? '-' : Number(v).toLocaleString() + '円'; };
+      html += '<div class="list-item"><strong>' + esc(r['市場']) + '</strong> ' + esc(r['産地'] || '') +
+        (r['取引'] ? '（' + esc(r['取引']) + '）' : '') +
+        '<div class="sub">高値 ' + price(r['高値']) + ' ／ 中値 ' + price(r['中値']) + ' ／ 安値 ' + price(r['安値']) +
+        ' ／ 取引日 ' + esc(r['取引日'] || '-') + '</div></div>';
+    });
+  });
+  var upd = rows.length ? rows[0]['更新日時'] : '';
+  if (upd) html += '<div class="sub" style="margin-top:8px">データ更新：' + esc(upd) + '（出典：青果の市況ほか公開情報）</div>';
+  $('marketBody').innerHTML = html;
 }
 function renderCostSummary(c) {
   var tot = { material: 0, labor: 0, shipped: 0, returned: 0 };
