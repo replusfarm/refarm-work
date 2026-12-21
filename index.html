@@ -396,6 +396,20 @@ function mondayOf(d) {
 function addDays(d, n) { var x = new Date(d); x.setDate(x.getDate() + n); return x; }
 var DOW = ['日','月','火','水','木','金','土'];
 
+function openViewFromUrl() {
+  var v = new URLSearchParams(location.search).get('view');
+  if (!v) return;
+  var allowed = ['att', 'work', 'field', 'cal-sow', 'cal-ship', 'cal-att', 'market', 'majesty'];
+  if (allowed.indexOf(v) === -1) return;
+  if (v === 'majesty' && !(data && data.me && data.me.isAdmin)) {
+    showView('menu');
+    alert('Majestyは管理者専用です');
+    return;
+  }
+  showView(v);
+  if (v === 'majesty') loadCost();
+  if (v === 'market') loadMarket();
+}
 function loadInitial() {
   google.script.run
     .withSuccessHandler(function (res) {
@@ -411,6 +425,7 @@ function loadInitial() {
       $('main').classList.remove('hidden');
       data = res;
       renderAll();
+      openViewFromUrl();
     })
     .withFailureHandler(function (err) { setMsg('loginMsg', (err && err.message) || err, 'error'); })
     .getInitialData(token);
